@@ -1,0 +1,537 @@
+import React, { useState, useRef, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Camera,
+  ChevronRight,
+  CircleHelp,
+  Compass,
+  Expand,
+  LayoutGrid,
+  Minimize,
+  MousePointer2,
+  Power,
+  Settings,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
+import {
+  apps,
+  clearFrame,
+  setInputGate,
+  controls,
+  groups,
+  motion,
+  sound,
+  useLocal,
+  useNow,
+  type Key,
+  type State,
+} from './shared'
+import { Content } from './panels'
+import '@fontsource/barlow-condensed/latin-500.css'
+import '@fontsource/barlow-condensed/latin-600.css'
+import '@fontsource/barlow-condensed/latin-700-italic.css'
+import './style.css'
+
+const mod = (i: number) => (i + groups.length) % groups.length
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
+function Menu({
+  group,
+  select,
+  open,
+  hide,
+}: {
+  group: number
+  select: (i: number) => void
+  open: (id: Key) => void
+  hide: () => void
+}) {
+  const [name, sub, , list] = groups[group]
+  const [active, set] = useState(0)
+  useEffect(() => set(0), [group])
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.key === 'ArrowRight') select(mod(group + 1))
+      if (e.key === 'ArrowLeft') select(mod(group - 1))
+      if (e.key === 'ArrowDown') set((active + 1) % list.length)
+      if (e.key === 'ArrowUp') set((active - 1 + list.length) % list.length)
+      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement))
+        open(list[active] ?? list[0])
+    }
+    addEventListener('keydown', keys)
+    return () => removeEventListener('keydown', keys)
+  })
+  return (
+    <section className="launcher" aria-label="主選單">
+      <nav className="orbit">
+        <svg viewBox="0 0 120 490" aria-hidden="true">
+          <path
+            d="M104 6 Q-14 245 104 484"
+            fill="none"
+            stroke="white"
+            strokeOpacity=".86"
+            strokeWidth="1.6"
+          />
+          <path d="M104 0l5 6-5 6-5-6zM104 478l5 6-5 6-5-6z" fill="white" />
+        </svg>
+        {groups.map(([title, , Icon], i) => (
+          <button
+            title={title}
+            aria-label={title}
+            aria-pressed={i === group}
+            key={title}
+            onClick={() => select(i)}
+            style={{ left: [83, 58, 46, 46, 58, 83][i], top: 55 + i * 76 }}
+          >
+            <Icon size={26} strokeWidth={2} />
+            <span>{title}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="panel-wrap">
+        <div className="sheet" key={name}>
+          <header>
+            <div className="diamonds">
+              <b />
+              {name}
+              <b />
+            </div>
+            <small>{sub}</small>
+          </header>
+          <div className="rows">
+            {list.map((key, i) => {
+              const [label, en, Icon] = apps[key]
+              return (
+                <button
+                  key={key}
+                  className={'row ' + (active === i ? 'current' : '')}
+                  onPointerMove={() => set(i)}
+                  onFocus={() => set(i)}
+                  onClick={() => open(key)}
+                >
+                  <Icon size={23} />
+                  <strong>{label}</strong>
+                  <span>{en}</span>
+                  <ChevronRight size={18} />
+                </button>
+              )
+            })}
+          </div>
+          <div className="trim">
+            <i />
+          </div>
+        </div>
+        <button className="round dismiss" title="收起選單" aria-label="收起選單" onClick={hide}>
+          <X size={19} />
+        </button>
+      </div>
+    </section>
+  )
+}
+function WindowPane({
+  id,
+  focus,
+  order,
+  state,
+  layer,
+}: {
+  id: Key
+  focus: () => void
+  order: number
+  state: State
+  layer: number
+}) {
+  const [title, en, Icon] = apps[id]
+  const el = useRef<HTMLElement>(null)
+  const [xy, set] = useState(() => ({
+    x: Math.max(8, (innerWidth - 400) / 2 + (order % 5) * 22),
+    y: Math.max(84, (innerHeight - 460) / 2 + (order % 4) * 20),
+  }))
+  const moving = useRef<{ dx: number; dy: number; id: number; resize: boolean } | null>(null)
+  function start(e: React.PointerEvent, resize = false) {
+    if ((e.target as Element).closest('button')) return
+    const r = el.current!.getBoundingClientRect()
+    moving.current = {
+      dx: e.clientX - (resize ? r.width : r.left),
+      dy: e.clientY - (resize ? r.height : r.top),
+      id: e.pointerId,
+      resize,
+    }
+  }
+  useEffect(() => {
+    function move(e: PointerEvent) {
+      const d = moving.current
+      if (!d || d.id !== e.pointerId) return
+      const elmt = el.current!
+      if (d.resize) {
+        elmt.style.width = clamp(e.clientX - d.dx, 320, innerWidth - xy.x - 8) + 'px'
+        elmt.style.height = clamp(e.clientY - d.dy, 200, innerHeight - xy.y - 8) + 'px'
+      } else
+        set({
+          x: clamp(e.clientX - d.dx, 0, innerWidth - elmt.offsetWidth),
+          y: clamp(e.clientY - d.dy, 76, innerHeight - 118),
+        })
+    }
+    const stop = (e: PointerEvent) => {
+      if (moving.current?.id === e.pointerId) moving.current = null
+    }
+    const adjust = () =>
+      set((p) => ({
+        x: clamp(p.x, 0, innerWidth - el.current!.offsetWidth),
+        y: clamp(p.y, 76, innerHeight - 130),
+      }))
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', stop)
+    addEventListener('pointercancel', stop)
+    addEventListener('resize', adjust)
+    return () => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', stop)
+      removeEventListener('pointercancel', stop)
+      removeEventListener('resize', adjust)
+    }
+  }, [xy])
+  return (
+    <section
+      className="pane"
+      ref={el}
+      style={{ zIndex: layer + 3, left: xy.x, top: xy.y }}
+      onPointerDownCapture={focus}
+      aria-label={title}
+    >
+      <header data-bro="" onPointerDown={(e) => start(e)}>
+        <Icon size={21} />
+        {title}
+        <small>{en}</small>
+        <button title="關閉視窗" aria-label="關閉視窗" onClick={() => state.close(id)}>
+          <X size={20} />
+        </button>
+      </header>
+      <div className="content">
+        <Content id={id} s={state} />
+      </div>
+      <div
+        className="resize"
+        title="拖曳調整大小"
+        data-bro=""
+        onPointerDown={(e) => start(e, true)}
+      />
+    </section>
+  )
+}
+
+function Desktop() {
+  const [menu, show] = useState(true),
+    [group, select] = useState(1),
+    [wins, setWins] = useState<Key[]>([])
+  const [mode, setMode] = useState(0),
+    [live, setLive] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, report] = useState('')
+  const [view, setView] = useState(2),
+    [dwell, setDwell] = useState(false),
+    [smooth, setSmooth] = useState(0.55)
+  const [audio, mute] = useState(true),
+    [full, setFull] = useState(false)
+  const [name, rename] = useLocal('name', '旅人'),
+    [notes, write] = useLocal('notes', '')
+  const date = useNow()
+  const video = useRef<HTMLVideoElement>(null)
+  const lastMouse = useRef(-Infinity),
+    version = useRef(0)
+  const enabled = () => live && (mode !== 2 || performance.now() - lastMouse.current > 1350)
+  useEffect(() => {
+    setInputGate(enabled)
+  }, [mode, live])
+  function front(id: Key) {
+    setWins((prev) => (prev.at(-1) === id ? prev : [...prev.filter((w) => w !== id), id]))
+  }
+  function open(id: Key) {
+    front(id)
+    show(false)
+  }
+  function close(id: Key) {
+    setWins((prev) => prev.filter((w) => w !== id))
+  }
+  function reset() {
+    ++version.current
+    motion.stop()
+    clearFrame()
+    setMode(0)
+    setLive(false)
+    setBusy(false)
+  }
+  function failure(err: unknown) {
+    reset()
+    report(
+      err instanceof DOMException && err.name === 'NotAllowedError'
+        ? '未獲攝影機權限，已切回手動。請檢查瀏覽器權限。'
+        : '無法啟動追蹤，已切回手動。請檢查鏡頭及本機模型。',
+    )
+  }
+  async function change(n: number) {
+    report('')
+    if (!n) {
+      reset()
+      return
+    }
+    setMode(n)
+    if (live || busy) return
+    const v = ++version.current
+    setBusy(true)
+    try {
+      await motion.start(video.current!)
+      if (version.current === v) {
+        setLive(true)
+        setBusy(false)
+      }
+    } catch (e) {
+      if (version.current === v) failure(e)
+    }
+  }
+  useEffect(() => {
+    motion.options.onError = failure
+    function exit() {
+      reset()
+    }
+    function fs() {
+      setFull(!!document.fullscreenElement)
+    }
+    function input(e: PointerEvent) {
+      if (e.isTrusted) lastMouse.current = performance.now()
+    }
+    addEventListener('pointermove', input, true)
+    addEventListener('pointerdown', input, true)
+    addEventListener('pagehide', exit)
+    document.addEventListener('fullscreenchange', fs)
+    return () => {
+      motion.destroy()
+      removeEventListener('pagehide', exit)
+      document.removeEventListener('fullscreenchange', fs)
+      removeEventListener('pointermove', input, true)
+      removeEventListener('pointerdown', input, true)
+    }
+  }, [])
+  useEffect(() => {
+    motion.options.smoothing = smooth
+  }, [smooth])
+  useEffect(() => {
+    if (live) return motion.enablePointer({ dwell, enabled })
+  }, [mode, live, dwell])
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        if (menu) show(false)
+        else if (wins.length) close(wins[wins.length - 1])
+        else show(true)
+      }
+      if (e.key === 'F2') reset()
+      if (
+        e.key === ' ' &&
+        !(
+          e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]')
+        )
+      ) {
+        e.preventDefault()
+        show((b) => !b)
+      }
+    }
+    function block(e: Event) {
+      if (
+        mode === 1 &&
+        live &&
+        e.isTrusted &&
+        e.target instanceof Element &&
+        !e.target.closest('.safety')
+      ) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
+    }
+    function chime(e: Event) {
+      if (audio && e.target instanceof Element && e.target.closest('button')) sound()
+    }
+    addEventListener('keydown', key)
+    document.addEventListener('click', chime, true)
+    const events = ['pointerdown', 'click', 'mousedown']
+    events.forEach((n) => document.addEventListener(n, block, true))
+    const off = [
+      motion.on('openPalm', (e) => {
+        if (
+          e.primary &&
+          enabled() &&
+          e.hands.length === 1 &&
+          !wins.includes('cube') &&
+          !wins.includes('studio') &&
+          !wins.includes('lab')
+        )
+          show(true)
+      }),
+      motion.on('swipeDown', (e) => {
+        if (e.primary && enabled()) show(true)
+      }),
+      motion.on('fist', (e) => {
+        if (enabled() && e.primary) show(false)
+      }),
+      ...['swipeLeft', 'swipeRight'].map((n, i) =>
+        motion.on(n, (e) => {
+          if (e.primary && enabled() && menu) select((g) => mod(g + (i ? 1 : -1)))
+        }),
+      ),
+    ]
+    return () => {
+      off.forEach((fn) => fn())
+      removeEventListener('keydown', key)
+      document.removeEventListener('click', chime, true)
+      events.forEach((n) => document.removeEventListener(n, block, true))
+    }
+  }, [mode, live, menu, wins, audio])
+  const state: State = {
+    category: (index) => {
+      select(index)
+      show(true)
+    },
+    open,
+    close,
+    mode,
+    change,
+    running: live,
+    view,
+    setView,
+    dwell,
+    setDwell,
+    smooth,
+    setSmooth,
+    name,
+    rename,
+    notes,
+    write,
+    enabled,
+  }
+  return (
+    <main>
+      <video
+        ref={video}
+        className={!live || view === 1 ? 'hidden' : view === 0 ? 'backdrop' : 'preview'}
+        muted
+        playsInline
+      />
+      <div className="sky" />
+      <div className="topbar">
+        <button
+          className="brand"
+          aria-label="返回主選單"
+          onClick={() => {
+            select(1)
+            show(true)
+          }}
+        >
+          <svg viewBox="0 0 56 56" width="48" height="48" fill="currentColor">
+            <path d="m28 1 25 25-6 6L28 13 9 32l-6-6zM12 35l6-6 10 10 10-10 6 6-16 16z" />
+            <path fill="#ffab2a" d="m28 19 7 7-7 7-7-7z" />
+          </svg>
+          <b>BRO</b>
+          <span>
+            BEYOND REALITY
+            <br />
+            ONLINE
+          </span>
+        </button>
+        <div className="actions safety">
+          <div className="mode">
+            <button aria-pressed={!mode} onClick={() => change(0)}>
+              <MousePointer2 size={18} />
+              手動
+            </button>
+            <button aria-pressed={!!mode} onClick={() => (mode ? open('settings') : change(1))}>
+              <Camera size={19} />
+              {mode > 1 ? controls[mode][0] : '手勢'}
+            </button>
+          </div>
+          <button
+            className="round"
+            aria-label="系統設定"
+            title="系統設定"
+            onClick={() => open('settings')}
+          >
+            <Settings size={21} />
+          </button>
+        </div>
+      </div>
+      {(live || busy || error) && (
+        <button
+          className="notice safety"
+          onClick={() => {
+            reset()
+            report('')
+          }}
+        >
+          {error ? (
+            <>
+              {error}
+              <X size={17} />
+            </>
+          ) : (
+            <>
+              <i />
+              {busy ? '正在啟動鏡頭…' : '鏡頭啟用中'} · {busy ? '取消' : '停止'} <Power size={15} />
+            </>
+          )}
+        </button>
+      )}
+      {wins.map((id, i) => (
+        <WindowPane key={id} id={id} focus={() => front(id)} order={i} state={state} layer={i} />
+      ))}
+      {menu && (
+        <>
+          <div className={'veil ' + (wins.length ? 'dim' : '')} onClick={() => show(false)} />
+          <Menu group={group} select={select} open={open} hide={() => show(false)} />
+        </>
+      )}
+      <footer>
+        <button className="place" title="關於 BRO" onClick={() => open('about')}>
+          <Compass size={36} strokeWidth={1.4} />
+          <span>
+            浮空庭園<small>SKY GARDEN</small>
+          </span>
+        </button>
+        <div className="dock">
+          <button onClick={() => show(!menu)} aria-label={menu ? '隱藏主選單' : '開啟主選單'}>
+            <LayoutGrid size={17} />
+            {menu ? '收起選單' : '主選單'}
+            <kbd>Space</kbd>
+          </button>
+          <button onClick={() => open('guide')}>
+            <CircleHelp size={18} />
+            操作教學
+          </button>
+        </div>
+        <div className="status">
+          <button aria-label={audio ? '靜音' : '開啟音效'} onClick={() => mute(!audio)}>
+            {audio ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button
+            aria-label="全螢幕"
+            onClick={() => {
+              if (full) void document.exitFullscreen()
+              else
+                document.documentElement
+                  .requestFullscreen?.()
+                  .catch(() => report('此瀏覽器未能切換全螢幕'))
+            }}
+          >
+            {full ? <Minimize /> : <Expand />}
+          </button>
+          <button className="time" onClick={() => open('clock')}>
+            {date.toTimeString().slice(0, 5)}
+          </button>
+        </div>
+      </footer>
+    </main>
+  )
+}
+createRoot(document.getElementById('root')!).render(<Desktop />)
+if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  navigator.serviceWorker.register('/sw.js').catch(() => console.warn('Offline cache unavailable'))

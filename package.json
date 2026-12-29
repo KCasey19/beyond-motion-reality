@@ -1,0 +1,21 @@
+{
+  "name": "bro-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "library",
+    "web"
+  ],
+  "scripts": {
+    "prepare:local": "npm run build -w library && node library/copy-assets.mjs web/public/bro",
+    "dev": "npm run prepare:local && npm run dev -w web",
+    "build": "npm run prepare:local && npm run build -w web",
+    "test": "npm run build -w library && node --test tests/*.test.mjs",
+    "start": "node serve.mjs",
+    "pack:lib": "npm pack -w library"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "prettier": "^3.5.3"
+  }
+}
