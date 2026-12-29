@@ -15,6 +15,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror",lambda e: errors.append(str(e)))
     page.set_default_timeout(6500)
+    page.add_init_script("localStorage.setItem('bro.lessonSeen','yes');localStorage.setItem('bro.beta.lessonSeen','yes')")
     page.goto(url+'#desktop')
     page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
     page.context.set_offline(True)

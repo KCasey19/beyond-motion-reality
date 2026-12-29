@@ -13,10 +13,15 @@ export function save(key: string, value: string) {
     localStorage.setItem(prefix + key, value)
   } catch {}
 }
-export const english = read('lang', 'zh') === 'en'
+export let english = read('lang', 'zh') === 'en'
 document.documentElement.lang = english ? 'en' : 'zh-HK'
 export function tr(zh: string, en: string) {
   return english ? en : zh
+}
+export function setLanguage(value: 'zh' | 'en') {
+  english = value === 'en'
+  document.documentElement.lang = english ? 'en' : 'zh-HK'
+  save('lang', value)
 }
 export function language() {
   save('lang', english ? 'zh' : 'en')

@@ -144,3 +144,54 @@ setTimeout(() => {
 ```
 
 matchMotion 以手掌起點作基準，同時比較相對路徑同指形。錄製時間須為 350 至 4000 ms，最少五幀，掌心位移至少約畫面高度 14%。會比對約 0.8、1 及 1.2 倍時長嘅範本，無需訓練大型模型。只移動手指請使用 matchPose。兩者均屬實驗功能。
+
+## 互動教學 / Interactive tutorial
+
+### 內置介面
+
+```ts
+import { Motion } from 'beyond-reality-online'
+
+const motion = new Motion()
+document.querySelector('#learn')!.addEventListener('click', async () => {
+  const result = await motion.startTutorial({
+    language: 'zh',     // 'en' | 'zh'
+    background: 'garden', // 'garden' | 'camera'
+    gardenUrl: './garden.png', // 自選本機背景圖
+    sound: true,
+    onPreferences: prefs => console.log(prefs.language)
+  })
+  if (result === 'completed') motion.enablePointer()
+})
+```
+
+教學介面使用原生 dialog、Shadow DOM 同 Three.js。呼叫 startTutorial 時先載入 3D 模組。開啟介面後，要按「啟用鏡頭」先會要求權限。已經啟動嘅鏡頭可直接重用。無 WebGL 時會提供文字指引，實際追蹤仍需要瀏覽器支援 MediaPipe。自訂背景可省略，預設顯示漸層。網站有提供浮空庭園插畫。
+
+- 成功回傳 'completed'，保留追蹤，開發者決定進入咩介面。跳過或 Escape 回傳 'skipped'，會釋放教學啟動嘅鏡頭，原本已在運作嘅鏡頭會保持啟用。F2 一律停止鏡頭。
+- 可傳入 signal 取消教學。唔好同時啟動多個教學。呼叫期間 motion.tutorialActive 為 true，輸入幀會轉交獨立練習引擎，避免觸發原本網站嘅按鈕同自訂規則。
+- 重播時可重新呼叫 startTutorial。是否記住進度由網站決定，SDK 唔會寫入 localStorage。音效受瀏覽器自動播放限制，系統減少動態效果設定會停用震動、粒子及連續動畫。
+
+### 自訂畫面 / Headless engine
+
+```ts
+import { createTutorial, Motion } from 'beyond-reality-online'
+
+const tracker = new Motion()
+const lesson = createTutorial(tracker, {
+  hit(zone, cursor) {
+    const x = zone === 'source' ? 0.56 : 0.79
+    return Math.hypot(cursor.x - x, cursor.y - 0.49) < 0.07
+  },
+  onStep(step, index) { console.log(index + 1, step) },
+  onGrab(held) { console.log('Holding', held) },
+  onSuccess(step) { console.log('Passed', step) },
+  onExit(result) { tracker.stop() }
+})
+document.querySelector('#start')!.addEventListener('click', async () => {
+  await tracker.start()
+  lesson.cameraReady()
+})
+document.querySelector('#skip')!.addEventListener('click', () => lesson.skip())
+```
+
+createTutorial 唔會繪圖或自動啟用鏡頭。開發者負責提供練習目標、進度顯示、鏡頭錯誤處理同資源釋放。步驟為 camera → palm → point → pinch → drag → swipe → fist → finish。指向、捏合及拖曳均檢查目標位置。放手或追蹤丟失會重設抓取狀態。可自訂 feedbackMs 決定成功提示長度。此模式直接訂閱傳入嘅引擎，建議獨立使用一個實例。

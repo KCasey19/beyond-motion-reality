@@ -71,3 +71,11 @@ BRO 原創程式碼使用 [MIT](LICENSE)。MediaPipe 模型及執行環境見 [�
 - 每次推送會先執行 BRO checks。通過後，由預設分支執行 Publish Stable and Beta 工作流程，取兩個分支各自的版本合併成一份 Pages 成品。只發布建置產物。兩個版本的 localStorage 和離線快取採用分開的名稱，但仍共用同一瀏覽器來源及鏡頭授權。
 - 一般改動測試完成後推送 develop。確認發布後先合併入 main。兩個版本可從首頁查看短提交識別碼。
 - 從 GitHub 下載的原始碼不包含 web/dist，請先執行 npm ci 及 npm run build。啟動後可執行 python3 tests/portal.py 檢查語言和偏好。
+
+## 八步互動教學
+
+首次進入會顯示教學，按「啟用鏡頭」後跟住 3D 手部示範練習。上方可切換浮空庭園或即時實景、語言及音效。舉手、指向、捏合、拖放、雙指向下掃及握拳完成後，自動以「並用」模式進入桌面。無需校準。
+
+按「跳過教學」或 Escape 可離開。首頁「重播手勢教學」同桌面底部「重播教學」都可以再試。完成或跳過嘅狀態只留喺目前瀏覽器，正式版同 Beta 各自記錄。3D 示範使用 Three.js，授權見 web/dist/notices.txt。教學模組同無介面版本嘅用法見 library/README.md。
+
+建置後啟動本機伺服器，執行 python3 tests/tutorial.py 可以用模擬鏡頭及關節點重播完整流程。此測試需要 Python Playwright 同 Chromium，並唔會使用實體攝影機。

@@ -12,6 +12,9 @@ with sync_playwright() as p:
     def click(label):
         page.get_by_role('button',name=label,exact=True).first.click()
     page.goto(root)
+    page.locator('dialog .skip, .launch').first.wait_for()
+    if page.locator('dialog .skip').count():
+        page.locator('dialog .skip').click()
     page.locator('.launch').wait_for()
     assert 'STABLE' in page.locator('.edition').inner_text()
     page.screenshot(path='portal-check.png')
@@ -28,6 +31,7 @@ with sync_playwright() as p:
     print('Stable bilingual portal OK')
     if len(sys.argv)>1:
         page.goto(root+'beta/')
+        page.locator('dialog .skip').click()
         page.locator('.launch').wait_for()
         assert 'BETA' in page.locator('.edition').inner_text()
         click('進入桌面')

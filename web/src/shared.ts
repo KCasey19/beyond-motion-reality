@@ -26,46 +26,54 @@ import {
   Waypoints,
   type LucideIcon,
 } from 'lucide-react'
-export const apps = {
-  profile: [tr('個人檔案', 'Profile'), 'Profile', UserRound],
-  music: [tr('音樂播放器', 'Music player'), 'Music', Headphones],
-  notes: [tr('記事簿', 'Notes'), 'Notes', FilePenLine],
-  clock: [tr('時鐘', 'Clock'), 'Clock', AlarmClock],
-  calc: [tr('計算機', 'Calculator'), 'Calculator', Calculator],
-  keys: [tr('虛擬鍵盤', 'Keyboard'), 'Keyboard', Keyboard],
-  cube: [tr('立體模型', '3D viewer'), '3D Viewer', Box],
-  game: [tr('光點挑戰', 'Orbit Tap'), 'Orbit Tap', Gamepad2],
-  custom: [tr('自訂應用程式', 'Custom apps'), 'My apps', AppWindow],
-  studio: [tr('手勢編輯器', 'Gesture editor'), 'Studio', WandSparkles],
-  lab: [tr('追蹤測試', 'Tracking lab'), 'Playground', ScanLine],
-  guide: [tr('操作教學', 'Gesture guide'), 'Controls', Hand],
-  docs: [tr('快速入門', 'Quick start'), 'Quick start', BookOpen],
-  api: [tr('開發介面', 'API reference'), 'API', CodeXml],
-  examples: [tr('程式範例', 'Examples'), 'Examples', Waypoints],
-  settings: [tr('控制設定', 'Input settings'), 'Controls', SlidersHorizontal],
-  view: [tr('鏡頭顯示', 'Camera view'), 'Camera view', PanelTop],
-  about: [tr('關於 BRO', 'About BRO'), 'About', Radio],
-} satisfies Record<string, [string, string, LucideIcon]>
+function labels() {
+  const apps = {
+    profile: [tr('個人檔案', 'Profile'), 'Profile', UserRound],
+    music: [tr('音樂播放器', 'Music player'), 'Music', Headphones],
+    notes: [tr('記事簿', 'Notes'), 'Notes', FilePenLine],
+    clock: [tr('時鐘', 'Clock'), 'Clock', AlarmClock],
+    calc: [tr('計算機', 'Calculator'), 'Calculator', Calculator],
+    keys: [tr('虛擬鍵盤', 'Keyboard'), 'Keyboard', Keyboard],
+    cube: [tr('立體模型', '3D viewer'), '3D Viewer', Box],
+    game: [tr('光點挑戰', 'Orbit Tap'), 'Orbit Tap', Gamepad2],
+    custom: [tr('自訂應用程式', 'Custom apps'), 'My apps', AppWindow],
+    studio: [tr('手勢編輯器', 'Gesture editor'), 'Studio', WandSparkles],
+    lab: [tr('追蹤測試', 'Tracking lab'), 'Playground', ScanLine],
+    guide: [tr('操作教學', 'Gesture guide'), 'Controls', Hand],
+    docs: [tr('快速入門', 'Quick start'), 'Quick start', BookOpen],
+    api: [tr('開發介面', 'API reference'), 'API', CodeXml],
+    examples: [tr('程式範例', 'Examples'), 'Examples', Waypoints],
+    settings: [tr('控制設定', 'Input settings'), 'Controls', SlidersHorizontal],
+    view: [tr('鏡頭顯示', 'Camera view'), 'Camera view', PanelTop],
+    about: [tr('關於 BRO', 'About BRO'), 'About', Radio],
+  } satisfies Record<string, [string, string, LucideIcon]>
+  type Key = keyof typeof apps
+  const groups: [string, string, LucideIcon, Key[]][] = [
+    [tr('我的空間', 'My space'), 'MY SPACE', UserRound, ['profile', 'custom', 'about']],
+    [
+      tr('應用程式', 'Applications'),
+      'APPLICATIONS',
+      LayoutGrid,
+      ['music', 'notes', 'clock', 'calc', 'keys'],
+    ],
+    [tr('遊樂場', 'Playground'), 'PLAYGROUND', Gamepad2, ['cube', 'game', 'custom']],
+    [tr('手勢工作室', 'Gesture Studio'), 'GESTURES', Hand, ['guide', 'lab', 'studio']],
+    [tr('開發者文件', 'Developer docs'), 'DEVELOPERS', CodeXml, ['docs', 'api', 'examples']],
+    [tr('系統設定', 'Settings'), 'SYSTEM', Settings2, ['settings', 'view', 'about']],
+  ]
+  const controls = [
+    [tr('手動', 'Mouse'), MousePointer2],
+    [tr('手勢', 'Camera'), Hand],
+    [tr('自動', 'Auto'), Sparkles],
+    [tr('並用', 'Hybrid'), LayoutGrid],
+  ] satisfies [string, LucideIcon][]
+  return { apps, groups, controls }
+}
+export let { apps, groups, controls } = labels()
 export type Key = keyof typeof apps
-export const groups: [string, string, LucideIcon, Key[]][] = [
-  [tr('我的空間', 'My space'), 'MY SPACE', UserRound, ['profile', 'custom', 'about']],
-  [
-    tr('應用程式', 'Applications'),
-    'APPLICATIONS',
-    LayoutGrid,
-    ['music', 'notes', 'clock', 'calc', 'keys'],
-  ],
-  [tr('遊樂場', 'Playground'), 'PLAYGROUND', Gamepad2, ['cube', 'game', 'custom']],
-  [tr('手勢工作室', 'Gesture Studio'), 'GESTURES', Hand, ['guide', 'lab', 'studio']],
-  [tr('開發者文件', 'Developer docs'), 'DEVELOPERS', CodeXml, ['docs', 'api', 'examples']],
-  [tr('系統設定', 'Settings'), 'SYSTEM', Settings2, ['settings', 'view', 'about']],
-]
-export const controls = [
-  [tr('手動', 'Mouse'), MousePointer2],
-  [tr('手勢', 'Camera'), Hand],
-  [tr('自動', 'Auto'), Sparkles],
-  [tr('並用', 'Hybrid'), LayoutGrid],
-] satisfies [string, LucideIcon][]
+export function refreshLabels() {
+  ;({ apps, groups, controls } = labels())
+}
 export const motion = new Motion({ assets: new URL('bro', site).href })
 export let frame: Frame = { hands: [], time: 0, aspect: 1 }
 export let fps = 0,

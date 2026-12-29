@@ -220,3 +220,83 @@ test('recorded paths tolerate translation and distinguish opposite direction', a
   for (let i = 0; i < 18; i++) sdk.feed([sample('point', i * 0.022 - 0.12, 0.05)], 3700 + i * 100)
   assert.equal(log.length, 1)
 })
+
+test('headless tutorial checks aim, drag ownership and all eight steps', async () => {
+  const { createTutorial, steps } = await import('../library/dist/index.js')
+  const sdk = new Engine({ margin: 0, smoothing: 0 })
+  const seen = [],
+    result = []
+  const tutorial = createTutorial(sdk, {
+    hit(zone, p) {
+      return Math.abs(p.x - (zone === 'source' ? 0.41 : 0.65)) < 0.055
+    },
+    onStep(step) {
+      seen.push(step)
+    },
+    onExit(outcome) {
+      result.push(outcome)
+    },
+    feedbackMs: 0,
+  })
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 10))
+  let t = 0
+  function frame(type, x = 0, y = 0) {
+    sdk.feed(type ? [sample(type, x, y)] : [], (t += 80))
+  }
+  function hold(type, x = 0) {
+    for (let i = 0; i < 4; i++) frame(type, x)
+  }
+  tutorial.cameraReady()
+  await wait()
+  hold('palm')
+  await wait()
+  hold('point', 0.23)
+  await wait()
+  assert.equal(tutorial.step, 'point')
+  hold('point')
+  await wait()
+  hold('pinch')
+  frame(null)
+  await wait()
+  assert.equal(tutorial.step, 'pinch')
+  hold('pinch')
+  frame('point')
+  await wait()
+  assert.equal(tutorial.step, 'drag')
+  hold('pinch')
+  frame('point')
+  await wait()
+  assert.equal(tutorial.step, 'drag')
+  hold('pinch')
+  frame('pinch', 0.24)
+  frame('point', 0.24)
+  await wait()
+  assert.equal(tutorial.step, 'swipe')
+  frame('two')
+  frame('two', 0, 0.2)
+  await wait()
+  hold('fist')
+  await wait()
+  assert.deepEqual(seen, steps)
+  await new Promise((resolve) => setTimeout(resolve, 1350))
+  tutorial.skip()
+  assert.deepEqual(result, ['completed'])
+})
+test('skip during feedback cancels pending transitions and detaches the lesson', async () => {
+  const { createTutorial } = await import('../library/dist/index.js')
+  const sdk = new Engine()
+  const events = []
+  const tutorial = createTutorial(sdk, {
+    hit: () => true,
+    onStep: (s) => events.push(s),
+    onExit: (r) => events.push(r),
+    feedbackMs: 1,
+  })
+  tutorial.cameraReady()
+  tutorial.skip()
+  tutorial.skip()
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  sdk.feed([sample('palm')], 0)
+  sdk.feed([sample('palm')], 170)
+  assert.deepEqual(events, ['camera', 'skipped'])
+})

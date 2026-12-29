@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 const root = new URL('./dist/', import.meta.url)
 const notices = [
+  'three',
   'react',
   'react-dom',
   'scheduler',

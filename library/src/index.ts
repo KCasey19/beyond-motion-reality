@@ -1,3 +1,6 @@
+import type { TutorialOptions, TutorialResult } from './tutorial.js'
+import type { Sample } from './hand.js'
+export * from './tutorial.js'
 export * from './trajectory.js'
 import { Engine, type Config } from './engine.js'
 import { bindPointer, type PointerOptions } from './pointer.js'
@@ -24,6 +27,38 @@ export class Motion extends Engine {
   declare options: MotionOptions
   constructor(options: MotionOptions = {}) {
     super(options)
+  }
+  private practice?: Engine
+  private lessonAbort?: AbortController
+  get tutorialActive() {
+    return !!this.practice
+  }
+  get cameraVideo() {
+    return this.video
+  }
+  override feed(samples: Sample[], time = performance.now(), aspect = 1) {
+    return this.practice
+      ? this.practice.feed(samples, time, aspect)
+      : super.feed(samples, time, aspect)
+  }
+  async startTutorial(options: TutorialOptions = {}): Promise<TutorialResult> {
+    if (this.practice || (this.busy && !this.running)) throw Error('Motion is busy')
+    if (options.signal?.aborted) return 'skipped'
+    const abort = (this.lessonAbort = new AbortController())
+    const cancel = () => abort.abort()
+    options.signal?.addEventListener('abort', cancel)
+    this.reset()
+    const engine = (this.practice = new Engine(this.options))
+    try {
+      const { showTutorial } = await import('./lesson-view.js')
+      if (abort.signal.aborted) return 'skipped'
+      return await showTutorial(this, engine, { ...options, signal: abort.signal })
+    } finally {
+      engine.reset()
+      this.practice = undefined
+      this.lessonAbort = undefined
+      options.signal?.removeEventListener('abort', cancel)
+    }
   }
   get running() {
     return !!this.tracker && !!this.stream?.active
@@ -141,6 +176,7 @@ export class Motion extends Engine {
     this.reset()
   }
   destroy() {
+    this.lessonAbort?.abort()
     this.stop()
     this.unbind?.()
     this.unbind = undefined

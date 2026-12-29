@@ -1,4 +1,4 @@
-import { tr, english, beta, site, language, version, read, save } from './locale'
+import { tr, english, beta, site, language, setLanguage, version, read, save } from './locale'
 import React, { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -23,6 +23,7 @@ import {
 import {
   apps,
   clearFrame,
+  refreshLabels,
   setInputGate,
   controls,
   groups,
@@ -237,6 +238,24 @@ function WindowPane({
   )
 }
 
+async function runTutorial() {
+  if (motion.tutorialActive) return
+  const result = await motion.startTutorial({
+    gardenUrl: new URL('garden.png', site).href,
+    language: english ? 'en' : 'zh',
+    sound: read('lessonAudio', 'true') !== 'false',
+    background: read('lessonBackground', 'garden') === 'camera' ? 'camera' : 'garden',
+    onPreferences(prefs) {
+      save('lessonBackground', prefs.background)
+      save('lessonAudio', String(prefs.sound))
+      setLanguage(prefs.language)
+      refreshLabels()
+    },
+  })
+  save('lessonSeen', 'yes')
+  return result
+}
+
 function Desktop({ initial }: { initial: number }) {
   useEffect(() => {
     if (initial) void change(initial)
@@ -273,9 +292,22 @@ function Desktop({ initial }: { initial: number }) {
   function close(id: Key) {
     setWins((prev) => prev.filter((w) => w !== id))
   }
+  async function replay() {
+    if (busy || motion.tutorialActive) return
+    try {
+      const result = await runTutorial()
+      if (result === 'completed') {
+        if (mode !== 3) await change(3)
+        show(true)
+      } else if (!motion.running) reset()
+    } catch {
+      report(tr('教學未能載入，請再試。', 'Could not load the tutorial. Please retry.'))
+    }
+  }
   function reset() {
     ++requestId.current
     motion.stop()
+    if (video.current) video.current.srcObject = null
     clearFrame()
     setMode(0)
     setLive(false)
@@ -304,6 +336,11 @@ function Desktop({ initial }: { initial: number }) {
     }
     setMode(n)
     if (live || busy) return
+    if (motion.running && video.current) {
+      video.current.srcObject = motion.cameraVideo?.srcObject ?? null
+      setLive(true)
+      return
+    }
     const v = ++requestId.current
     setBusy(true)
     try {
@@ -365,6 +402,7 @@ function Desktop({ initial }: { initial: number }) {
     }
     function block(e: Event) {
       if (
+        !motion.tutorialActive &&
         mode === 1 &&
         live &&
         e.isTrusted &&
@@ -376,7 +414,13 @@ function Desktop({ initial }: { initial: number }) {
       }
     }
     function chime(e: Event) {
-      if (audio && e.target instanceof Element && e.target.closest('button')) sound()
+      if (
+        !motion.tutorialActive &&
+        audio &&
+        e.target instanceof Element &&
+        e.target.closest('button')
+      )
+        sound()
     }
     addEventListener('keydown', key)
     document.addEventListener('click', chime, true)
@@ -559,9 +603,9 @@ function Desktop({ initial }: { initial: number }) {
             {menu ? tr('收起選單', 'Hide menu') : tr('主選單', 'Menu')}
             <kbd>Space</kbd>
           </button>
-          <button onClick={() => open('guide')}>
+          <button className="safety" disabled={busy} onClick={replay}>
             <CircleHelp size={18} />
-            {tr('操作教學', 'Gesture guide')}
+            {tr('重播教學', 'Replay tutorial')}
           </button>
         </div>
         <div className="status">
@@ -598,12 +642,41 @@ function Portal() {
   const [input, choose] = useState(() => Number(read('mode', '0')) || 0)
   const [initial, setInitial] = useState(0)
   const [remember, setRemember] = useLocal('start', 'home')
+  const [first, loading] = useState(() => read('lessonSeen', '') !== 'yes')
+  const [error, setError] = useState(false)
+  const [, refresh] = useState(0)
+  async function tutorial() {
+    if (motion.tutorialActive) return
+    setError(false)
+    try {
+      const result = await runTutorial()
+      if (result === 'completed') {
+        history.replaceState(null, '', site.href)
+        setInitial(3)
+        enter(true)
+      }
+    } catch {
+      setError(true)
+    } finally {
+      loading(false)
+      refresh((n) => n + 1)
+    }
+  }
+  useEffect(() => {
+    if (first) void tutorial()
+  }, [])
   function launch() {
     history.replaceState(null, '', site.href)
     setInitial(input)
     save('mode', String(input))
     enter(true)
   }
+  if (first)
+    return (
+      <main className="waiting">
+        <span>BRO</span>
+      </main>
+    )
   if (desktop) return <Desktop initial={initial} />
   return (
     <main className="portal">
@@ -641,6 +714,11 @@ function Portal() {
             'Explore Sky Garden with hand gestures or a mouse.',
           )}
         </p>
+        {error && (
+          <p role="alert">
+            {tr('教學未能載入，請再試。', 'Could not load the tutorial. Please retry.')}
+          </p>
+        )}
         <div className="choices">
           {controls.map(([label, Icon], i) => (
             <button key={i} aria-pressed={input === i} onClick={() => choose(i)}>
@@ -652,6 +730,10 @@ function Portal() {
         <button className="launch" onClick={launch}>
           {tr('進入桌面', 'Launch BRO')}
           <ArrowRight size={21} />
+        </button>
+        <button className="replay" onClick={tutorial}>
+          <CircleHelp size={18} />
+          {tr('重播手勢教學', 'Replay gesture tutorial')}
         </button>
         <label>
           <input
