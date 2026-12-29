@@ -58,13 +58,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Use GitHub Actions as the Pages source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" = legacy ]; then
-            gh api -X PUT "repos/$GITHUB_REPOSITORY/pages" -f build_type=workflow
-          fi
       - uses: actions/configure-pages@v5
       - uses: actions/deploy-pages@v4
         id: deployment
