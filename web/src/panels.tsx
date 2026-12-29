@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useState, useRef } from 'react'
 import { Check, Video } from 'lucide-react'
 import {
@@ -26,7 +27,9 @@ function CameraButton({ s }: { s: State }) {
   return (
     <button className="accent" onClick={() => s.change(s.running ? 0 : 3)}>
       <Video size={17} />
-      {s.running ? '停止鏡頭' : '啟用鏡頭並保留滑鼠'}
+      {s.running
+        ? tr('停止鏡頭', 'Stop camera')
+        : tr('啟用鏡頭並保留滑鼠', 'Enable camera and mouse')}
     </button>
   )
 }
@@ -37,7 +40,7 @@ function Lab({ s }: { s: State }) {
     const c = canvas.current!.getContext('2d')!
     c.clearRect(0, 0, 640, 360)
     if (!s.running) {
-      set('鏡頭未啟用')
+      set(tr('鏡頭未啟用', 'Camera off'))
       return
     }
     return motion.on('frame', (f) => {
@@ -67,13 +70,15 @@ function Lab({ s }: { s: State }) {
       }
       set(
         Math.round(fps) +
-          ' FPS · 最近手勢 ' +
+          ' FPS · ' +
+          tr('最近手勢', 'Last gesture') +
+          ' ' +
           gesture +
           '\n' +
           (f.hands
             .map(
               (h) =>
-                (h.side === 'Left' ? '左手' : '右手') +
+                (h.side === 'Left' ? tr('左手', 'Left') : tr('右手', 'Right')) +
                 ' ' +
                 Math.round(h.score * 100) +
                 '%  x ' +
@@ -81,7 +86,7 @@ function Lab({ s }: { s: State }) {
                 '  y ' +
                 h.index.tip.y.toFixed(2),
             )
-            .join('\n') || '請將手移入鏡頭'),
+            .join('\n') || tr('請將手移入鏡頭', 'Move a hand into view')),
       )
     })
   }, [s.running])
@@ -90,7 +95,12 @@ function Lab({ s }: { s: State }) {
       <canvas ref={canvas} width="640" height="360" />
       <pre>{info}</pre>
       <CameraButton s={s} />
-      <p>百分比為左右手分類信心度。影像只喺裝置上處理。</p>
+      <p>
+        {tr(
+          '百分比為左右手分類信心度。影像只喺裝置上處理。',
+          'Percentages show handedness confidence. Images stay on this device.',
+        )}
+      </p>
     </>
   )
 }
@@ -119,9 +129,9 @@ function Studio({ s }: { s: State }) {
       on()
     }
     bound =
-      '已綁定至「' +
+      tr('已綁定至「', 'Linked to “') +
       (category >= 0 ? groups[category][0] : apps[app as Key][0]) +
-      '」，重新整理後清除。'
+      tr('」，重新整理後清除。', '” until reload.')
     set(bound)
   }
   useEffect(() => {
@@ -147,7 +157,12 @@ function Studio({ s }: { s: State }) {
             throw Error()
           bind(matchMotion(samples))
         } catch {
-          set('請保持手掌喺鏡頭內，移動距離大一點，再試一次。')
+          set(
+            tr(
+              '請保持手掌喺鏡頭內，移動距離大一點，再試一次。',
+              'Keep your palm in frame and try a larger movement.',
+            ),
+          )
         }
         count(-1)
       }, 1350)
@@ -164,7 +179,7 @@ function Studio({ s }: { s: State }) {
       }
       const h = frame.hands[0]
       if (!latest.current.running || !h || performance.now() - frame.time > 500)
-        set('未偵測到手，請再試。')
+        set(tr('未偵測到手，請再試。', 'No hand detected. Try again.'))
       else bind(matchPose(pose(h, frame.aspect)))
       count(-1)
       return
@@ -175,16 +190,17 @@ function Studio({ s }: { s: State }) {
   return (
     <>
       <label>
-        觸發時開啟
+        {tr('觸發時開啟', 'Open')}
         <select value={app} onChange={(e) => choose(e.target.value)}>
-          <optgroup label="選單">
+          <optgroup label={tr('選單', 'Menu')}>
             {groups.map(([title, id]) => (
               <option key={id} value={id}>
-                {title}選單
+                {title}
+                {tr('選單', 'Menu')}
               </option>
             ))}
           </optgroup>
-          <optgroup label="應用程式">
+          <optgroup label={tr('應用程式', 'Applications')}>
             {(Object.keys(apps) as Key[]).map((k) => (
               <option key={k} value={k}>
                 {apps[k][0]}
@@ -193,9 +209,17 @@ function Studio({ s }: { s: State }) {
           </optgroup>
         </select>
       </label>
-      <p>選擇要伸直嘅手指，其餘手指屈曲。</p>
+      <p>
+        {tr('選擇要伸直嘅手指，其餘手指屈曲。', 'Choose which fingers to extend. Curl the others.')}
+      </p>
       <div className="inline">
-        {['拇指', '食指', '中指', '無名指', '尾指'].map((name, i) => (
+        {[
+          tr('拇指', 'Thumb'),
+          tr('食指', 'Index'),
+          tr('中指', 'Middle'),
+          tr('無名指', 'Ring'),
+          tr('尾指', 'Pinky'),
+        ].map((name, i) => (
           <button
             className="finger"
             aria-pressed={bits[i]}
@@ -210,9 +234,14 @@ function Studio({ s }: { s: State }) {
         className="wide accent"
         onClick={() => bind((h) => fingers.every((f, i) => bits[i] === h[f].extended))}
       >
-        套用手指規則
+        {tr('套用手指規則', 'Apply finger rule')}
       </button>
-      <p>倒數 3 秒後，擷取姿勢或錄製約 1.3 秒手掌移動。只暫存座標，唔會儲存影像。</p>
+      <p>
+        {tr(
+          '倒數 3 秒後，擷取姿勢或錄製約 1.3 秒手掌移動。只暫存座標，唔會儲存影像。',
+          'After a 3-second countdown, capture a pose or 1.3 seconds of motion. Only coordinates are held in memory.',
+        )}
+      </p>
       {s.running ? (
         seconds === -1 ? (
           <div className="inline">
@@ -222,7 +251,7 @@ function Studio({ s }: { s: State }) {
                 count(3)
               }}
             >
-              擷取姿勢
+              {tr('擷取姿勢', 'Capture pose')}
             </button>
             <button
               onClick={() => {
@@ -230,12 +259,13 @@ function Studio({ s }: { s: State }) {
                 count(3)
               }}
             >
-              錄製動作
+              {tr('錄製動作', 'Record motion')}
             </button>
           </div>
         ) : (
           <button className="accent" onClick={() => count(-1)}>
-            {seconds === -2 ? '錄製中，請移動手掌' : seconds + '…'} · 取消
+            {seconds === -2 ? tr('錄製中，請移動手掌', 'Recording, move your palm') : seconds + '…'}{' '}
+            · {tr('取消', 'Cancel')}
           </button>
         )
       ) : (
@@ -247,10 +277,10 @@ function Studio({ s }: { s: State }) {
             removeRule?.()
             removeRule = undefined
             bound = ''
-            set('已清除綁定')
+            set(tr('已清除綁定', 'Binding removed'))
           }}
         >
-          清除綁定
+          {tr('清除綁定', 'Clear binding')}
         </button>
       )}
       <p role="status">{status}</p>
@@ -271,7 +301,7 @@ stopButton.onclick = () => motion.stop()`,
 const off = motion.on('pinch:start', select)
 motion.on('drag:move', move)
 motion.on('pinch:end', release)
-// 取消訂閱
+// Unsubscribe
 off()`,
   examples: `motion.registerGesture('sign', hand =>
   hand.index.extended &&
@@ -293,12 +323,13 @@ export function Content({ id, s }: { id: Key; s: State }) {
         <>
           <textarea
             className="note"
-            aria-label="記事簿"
-            placeholder="喺呢度寫低你嘅想法…"
+            aria-label={tr('記事簿', 'Notes')}
+            placeholder={tr('喺呢度寫低你嘅想法…', 'Write a note…')}
             value={s.notes}
             onChange={(e) => s.write(e.target.value)}
           />
-          <button onClick={() => s.open('keys')}>虛擬鍵盤</button> <small>本機筆記</small>
+          <button onClick={() => s.open('keys')}>{tr('虛擬鍵盤', 'Keyboard')}</button>{' '}
+          <small>{tr('本機筆記', 'Local notes')}</small>
         </>
       )
     case 'keys':
@@ -320,19 +351,23 @@ export function Content({ id, s }: { id: Key; s: State }) {
     case 'profile':
       return (
         <div className="center">
-          <div className="avatar">{[...s.name][0] || '旅'}</div>
+          <div className="avatar">{[...s.name][0] || tr('旅', 'T')}</div>
           <small>SKY GARDEN · LOCAL</small>
           <label>
-            顯示名稱
+            {tr('顯示名稱', 'Name')}
             <input maxLength={20} value={s.name} onChange={(e) => s.rename(e.target.value)} />
           </label>
-          <p>歡迎返嚟，{s.name || '旅人'}！名稱同筆記只會留喺呢個瀏覽器。</p>
+          <p>
+            {tr('歡迎返嚟，', 'Welcome back, ')}
+            {s.name || tr('旅人', 'Traveler')}
+            {tr('！名稱同筆記只會留喺呢個瀏覽器。', '! Your name and notes stay in this browser.')}
+          </p>
         </div>
       )
     case 'settings':
       return (
         <>
-          <h3>輸入方式</h3>
+          <h3>{tr('輸入方式', 'Input mode')}</h3>
           <div className="grid">
             {controls.map(([title, Icon], i) => (
               <button key={i} aria-pressed={s.mode === i} onClick={() => s.change(i)}>
@@ -344,15 +379,21 @@ export function Content({ id, s }: { id: Key; s: State }) {
           <p>
             {
               [
-                '只用滑鼠或觸控板，鏡頭關閉。',
-                '用手勢控制。按 F2 或右上角「手動」就可以關閉鏡頭。',
-                '移動滑鼠時優先使用手動，停低約 1.4 秒後恢復手勢。',
-                '同時接受滑鼠同手勢輸入。',
+                tr('只用滑鼠或觸控板，鏡頭關閉。', 'Use a mouse or trackpad. Camera off.'),
+                tr(
+                  '用手勢控制。按 F2 或右上角「手動」就可以關閉鏡頭。',
+                  'Use gestures. Press F2 or Mouse to stop the camera.',
+                ),
+                tr(
+                  '移動滑鼠時優先使用手動，停低約 1.4 秒後恢復手勢。',
+                  'Mouse movement pauses gestures for 1.4 seconds.',
+                ),
+                tr('同時接受滑鼠同手勢輸入。', 'Use mouse and gestures together.'),
               ][s.mode]
             }
           </p>
           <label>
-            游標平滑度 {Math.round(s.smooth * 100)}%
+            {tr('游標平滑度', 'Smoothing')} {Math.round(s.smooth * 100)}%
             <input
               type="range"
               min="0"
@@ -362,18 +403,27 @@ export function Content({ id, s }: { id: Key; s: State }) {
             />
           </label>
           <button className="wide" aria-pressed={s.dwell} onClick={() => s.setDwell(!s.dwell)}>
-            停留點擊 · {s.dwell ? '開' : '關'}
+            {tr('停留點擊', 'Dwell click')} · {s.dwell ? tr('開', 'On') : tr('關', 'Off')}
           </button>
           <button className="wide" onClick={() => s.open('view')}>
-            鏡頭顯示設定
+            {tr('鏡頭顯示設定', 'Camera display')}
           </button>
         </>
       )
     case 'view':
       return (
         <>
-          <p>所有模式都喺本機進行追蹤。隱藏畫面唔會關閉鏡頭。</p>
-          {['全螢幕實景背景', '隱藏畫面', '右下角預覽'].map((n, i) => (
+          <p>
+            {tr(
+              '所有模式都喺本機進行追蹤。隱藏畫面唔會關閉鏡頭。',
+              'Tracking runs locally. Hiding the preview keeps the camera active.',
+            )}
+          </p>
+          {[
+            tr('全螢幕實景背景', 'Camera background'),
+            tr('隱藏畫面', 'Hidden'),
+            tr('右下角預覽', 'Corner preview'),
+          ].map((n, i) => (
             <button
               key={i}
               className="wide"
@@ -390,15 +440,20 @@ export function Content({ id, s }: { id: Key; s: State }) {
     case 'guide':
       return (
         <>
-          <p>用滑鼠點擊，或者啟用鏡頭，將整隻手放入畫面。</p>
+          <p>
+            {tr(
+              '用滑鼠點擊，或者啟用鏡頭，將整隻手放入畫面。',
+              'Click with a mouse or enable the camera and show your whole hand.',
+            )}
+          </p>
           {[
-            ['食指指向', '移動游標'],
-            ['拇指及食指捏合再放開', '點擊'],
-            ['保持捏合，移動標題列', '拖動視窗'],
-            ['張開手掌或雙指向下掃', '開啟選單'],
-            ['握拳', '收起選單'],
-            ['張開手掌左右掃', '切換分類'],
-            ['Space ／ F2', '切換選單 ／ 關鏡頭'],
+            [tr('食指指向', 'Point'), tr('移動游標', 'Move cursor')],
+            [tr('拇指及食指捏合再放開', 'Pinch and release'), tr('點擊', 'Click')],
+            [tr('保持捏合，移動標題列', 'Pinch a title bar'), tr('拖動視窗', 'Drag window')],
+            [tr('張開手掌或雙指向下掃', 'Palm or two fingers down'), tr('開啟選單', 'Open menu')],
+            [tr('握拳', 'Fist'), tr('收起選單', 'Hide menu')],
+            [tr('張開手掌左右掃', 'Swipe left or right'), tr('切換分類', 'Switch category')],
+            ['Space / F2', tr('切換選單 ／ 關鏡頭', 'Menu / stop camera')],
           ].map(([n, v]) => (
             <div className="line" key={n}>
               {n}
@@ -406,7 +461,7 @@ export function Content({ id, s }: { id: Key; s: State }) {
             </div>
           ))}
           <button className="wide" onClick={() => s.open('lab')}>
-            試用追蹤測試
+            {tr('試用追蹤測試', 'Open tracking lab')}
           </button>
         </>
       )
@@ -416,10 +471,13 @@ export function Content({ id, s }: { id: Key; s: State }) {
           <h1>BRO</h1>
           <small>BEYOND REALITY ONLINE　0.1.0</small>
           <p>
-            浮空庭園係一個使用 BRO 手勢函式庫嘅互動桌面。只需一個瀏覽器同攝影機，就可以喺空中操作。
+            {tr(
+              '浮空庭園係一個使用 BRO 手勢函式庫嘅互動桌面。只需一個瀏覽器同攝影機，就可以喺空中操作。',
+              'Sky Garden is an interactive desktop built with BRO. Control it with hand gestures using a browser and webcam.',
+            )}
           </p>
-          <button onClick={() => s.open('guide')}>操作教學</button>
-          <button onClick={() => s.open('docs')}>開發者入門</button>
+          <button onClick={() => s.open('guide')}>{tr('操作教學', 'Gesture guide')}</button>
+          <button onClick={() => s.open('docs')}>{tr('開發者入門', 'Developer guide')}</button>
           <small>MIT · MediaPipe Hand Landmarker</small>
         </div>
       )
@@ -428,13 +486,24 @@ export function Content({ id, s }: { id: Key; s: State }) {
         <>
           <p>
             {id === 'docs'
-              ? '透過本機套件安裝 BRO，執行 npx bro-assets public/bro 複製模型。使用 localhost 或 HTTPS。'
+              ? tr(
+                  '透過本機套件安裝 BRO，執行 npx bro-assets public/bro 複製模型。使用 localhost 或 HTTPS。',
+                  'Install the local BRO package. Run npx bro-assets public/bro to copy the model. Use localhost or HTTPS.',
+                )
               : id === 'api'
-                ? '座標由左上角 (0, 0) 到右下角 (1, 1)。連續手勢支援 start、move、end 事件。'
-                : '你可以用規則或組合手勢開啟自己設計嘅選單。'}
+                ? tr(
+                    '座標由左上角 (0, 0) 到右下角 (1, 1)。連續手勢支援 start、move、end 事件。',
+                    'Coordinates run from top left (0, 0) to bottom right (1, 1). Continuous gestures emit start, move and end.',
+                  )
+                : tr(
+                    '你可以用規則或組合手勢開啟自己設計嘅選單。',
+                    'Use custom rules or gesture sequences to open your own menus.',
+                  )}
           </p>
           <pre>{codes[id]}</pre>
-          <button onClick={() => s.open('studio')}>試用手勢編輯器</button>
+          <button onClick={() => s.open('studio')}>
+            {tr('試用手勢編輯器', 'Open gesture editor')}
+          </button>
         </>
       )
   }

@@ -1,3 +1,4 @@
+import { tr, read, save, site } from './locale'
 import { Motion, type Frame } from 'beyond-reality-online'
 import { useState, useEffect, type ComponentType } from 'react'
 import {
@@ -26,41 +27,46 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 export const apps = {
-  profile: ['個人檔案', 'Profile', UserRound],
-  music: ['音樂播放器', 'Music', Headphones],
-  notes: ['記事簿', 'Notes', FilePenLine],
-  clock: ['時鐘', 'Clock', AlarmClock],
-  calc: ['計算機', 'Calculator', Calculator],
-  keys: ['虛擬鍵盤', 'Keyboard', Keyboard],
-  cube: ['立體模型', '3D Viewer', Box],
-  game: ['光點挑戰', 'Orbit Tap', Gamepad2],
-  custom: ['自訂應用程式', 'My apps', AppWindow],
-  studio: ['手勢編輯器', 'Studio', WandSparkles],
-  lab: ['追蹤測試', 'Playground', ScanLine],
-  guide: ['操作教學', 'Controls', Hand],
-  docs: ['快速入門', 'Quick start', BookOpen],
-  api: ['開發介面', 'API', CodeXml],
-  examples: ['程式範例', 'Examples', Waypoints],
-  settings: ['控制設定', 'Controls', SlidersHorizontal],
-  view: ['鏡頭顯示', 'Camera view', PanelTop],
-  about: ['關於 BRO', 'About', Radio],
+  profile: [tr('個人檔案', 'Profile'), 'Profile', UserRound],
+  music: [tr('音樂播放器', 'Music player'), 'Music', Headphones],
+  notes: [tr('記事簿', 'Notes'), 'Notes', FilePenLine],
+  clock: [tr('時鐘', 'Clock'), 'Clock', AlarmClock],
+  calc: [tr('計算機', 'Calculator'), 'Calculator', Calculator],
+  keys: [tr('虛擬鍵盤', 'Keyboard'), 'Keyboard', Keyboard],
+  cube: [tr('立體模型', '3D viewer'), '3D Viewer', Box],
+  game: [tr('光點挑戰', 'Orbit Tap'), 'Orbit Tap', Gamepad2],
+  custom: [tr('自訂應用程式', 'Custom apps'), 'My apps', AppWindow],
+  studio: [tr('手勢編輯器', 'Gesture editor'), 'Studio', WandSparkles],
+  lab: [tr('追蹤測試', 'Tracking lab'), 'Playground', ScanLine],
+  guide: [tr('操作教學', 'Gesture guide'), 'Controls', Hand],
+  docs: [tr('快速入門', 'Quick start'), 'Quick start', BookOpen],
+  api: [tr('開發介面', 'API reference'), 'API', CodeXml],
+  examples: [tr('程式範例', 'Examples'), 'Examples', Waypoints],
+  settings: [tr('控制設定', 'Input settings'), 'Controls', SlidersHorizontal],
+  view: [tr('鏡頭顯示', 'Camera view'), 'Camera view', PanelTop],
+  about: [tr('關於 BRO', 'About BRO'), 'About', Radio],
 } satisfies Record<string, [string, string, LucideIcon]>
 export type Key = keyof typeof apps
 export const groups: [string, string, LucideIcon, Key[]][] = [
-  ['我的空間', 'MY SPACE', UserRound, ['profile', 'custom', 'about']],
-  ['應用程式', 'APPLICATIONS', LayoutGrid, ['music', 'notes', 'clock', 'calc', 'keys']],
-  ['遊樂場', 'PLAYGROUND', Gamepad2, ['cube', 'game', 'custom']],
-  ['手勢工作室', 'GESTURES', Hand, ['guide', 'lab', 'studio']],
-  ['開發者文件', 'DEVELOPERS', CodeXml, ['docs', 'api', 'examples']],
-  ['系統設定', 'SYSTEM', Settings2, ['settings', 'view', 'about']],
+  [tr('我的空間', 'My space'), 'MY SPACE', UserRound, ['profile', 'custom', 'about']],
+  [
+    tr('應用程式', 'Applications'),
+    'APPLICATIONS',
+    LayoutGrid,
+    ['music', 'notes', 'clock', 'calc', 'keys'],
+  ],
+  [tr('遊樂場', 'Playground'), 'PLAYGROUND', Gamepad2, ['cube', 'game', 'custom']],
+  [tr('手勢工作室', 'Gesture Studio'), 'GESTURES', Hand, ['guide', 'lab', 'studio']],
+  [tr('開發者文件', 'Developer docs'), 'DEVELOPERS', CodeXml, ['docs', 'api', 'examples']],
+  [tr('系統設定', 'Settings'), 'SYSTEM', Settings2, ['settings', 'view', 'about']],
 ]
 export const controls = [
-  ['手動', MousePointer2],
-  ['手勢', Hand],
-  ['自動', Sparkles],
-  ['並用', LayoutGrid],
+  [tr('手動', 'Mouse'), MousePointer2],
+  [tr('手勢', 'Camera'), Hand],
+  [tr('自動', 'Auto'), Sparkles],
+  [tr('並用', 'Hybrid'), LayoutGrid],
 ] satisfies [string, LucideIcon][]
-export const motion = new Motion()
+export const motion = new Motion({ assets: new URL('bro', site).href })
 export let frame: Frame = { hands: [], time: 0, aspect: 1 }
 export let fps = 0,
   gesture = '—'
@@ -132,20 +138,29 @@ export function useNow() {
   return date
 }
 export function useLocal(key: string, fallback: string): [string, (s: string) => void] {
-  const [value, set] = useState(() => {
+  const [value, set] = useState(() => read(key, fallback))
+  return [
+    value,
+    (s) => {
+      set(s)
+      save(key, s)
+    },
+  ]
+}
+export function usePreference<T>(key: string, fallback: T): [T, (value: T) => void] {
+  const [value, set] = useState<T>(() => {
     try {
-      return localStorage.getItem('bro.' + key) ?? fallback
+      const saved = JSON.parse(read(key, 'null'))
+      return typeof saved === typeof fallback ? saved : fallback
     } catch {
       return fallback
     }
   })
   return [
     value,
-    (s) => {
-      set(s)
-      try {
-        localStorage.setItem('bro.' + key, s)
-      } catch {}
+    (v) => {
+      set(v)
+      save(key, JSON.stringify(v))
     },
   ]
 }

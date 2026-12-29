@@ -1,6 +1,6 @@
 # Beyond Reality Online（BRO）
 
-桌面版 0.1.0 · TypeScript 手勢函式庫 + 浮空庭園互動桌面。暫時只作本機使用，未發佈上 npm 或 GitHub。
+桌面版 0.1.0 · TypeScript 手勢函式庫 + 浮空庭園互動桌面。可透過 GitHub Pages 使用，亦支援本機啟動。尚未上架 npm。
 
 ## Mac 最快試用方法
 
@@ -63,3 +63,11 @@ npm run dev
 ### 授權
 
 BRO 原創程式碼使用 [MIT](LICENSE)。MediaPipe 模型及執行環境見 [第三方說明](library/THIRD-PARTY.md)。示範網站使用 React、Lucide、Barlow Condensed，第三方授權隨建置存於 web/dist/notices.txt。浮空庭園背景為本項目生成嘅原創插畫。
+
+## GitHub Pages
+
+- 正式版由 main 建置，Beta 由 develop 建置，分別位於網站根目錄及 beta/。首頁提供切換連結。
+- 首次開啟可選繁體中文或 English、控制模式及下次是否直入桌面。再次開啟會保留設定，但需手動開啟鏡頭。按桌面右上角房屋圖示可回首頁。
+- 每次推送會先執行 BRO checks。通過後，由預設分支執行 Publish Stable and Beta 工作流程，取兩個分支各自的版本合併成一份 Pages 成品。只發布建置產物。兩個版本的 localStorage 和離線快取採用分開的名稱，但仍共用同一瀏覽器來源及鏡頭授權。
+- 一般改動測試完成後推送 develop。確認發布後先合併入 main。兩個版本可從首頁查看短提交識別碼。
+- 從 GitHub 下載的原始碼不包含 web/dist，請先執行 npm ci 及 npm run build。啟動後可執行 python3 tests/portal.py 檢查語言和偏好。

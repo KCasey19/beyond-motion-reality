@@ -1,0 +1,70 @@
+name: Publish Stable and Beta
+on:
+  workflow_run:
+    workflows: ["BRO checks"]
+    types: [completed]
+    branches: [main, develop]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: bro-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: stable
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          path: beta
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            stable/package-lock.json
+            beta/package-lock.json
+      - name: Verify and build both versions
+        run: |
+          for channel in stable beta; do
+            (
+              cd "$channel"
+              npm ci
+              npm test
+              VITE_REVISION=$(git rev-parse --short HEAD) npm run build
+            )
+          done
+          mv stable/web/dist site
+          mv beta/web/dist site/beta
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Use GitHub Actions as the Pages source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" = legacy ]; then
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/pages" -f build_type=workflow
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

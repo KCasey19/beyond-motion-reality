@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { useEffect, useRef, useState } from 'react'
 import { Music2, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
 import { customApps, motion, registerApp, useNow, type State } from './shared'
@@ -17,7 +18,7 @@ export function Clock() {
         )}
       </div>
       <h1>{d.toTimeString().slice(0, 8)}</h1>
-      {d.toLocaleDateString('zh-HK', { dateStyle: 'full' })}
+      {d.toLocaleDateString(tr('zh-HK', 'en-US'), { dateStyle: 'full' })}
     </div>
   )
 }
@@ -93,7 +94,7 @@ export function Calculator() {
 export function Keys({ s }: { s: State }) {
   return (
     <>
-      <p>輸入內容會同步到記事簿。</p>
+      <p>{tr('輸入內容會同步到記事簿。', 'Text syncs to Notes.')}</p>
       <textarea rows={3} value={s.notes} onChange={(e) => s.write(e.target.value)} />
       {['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM,.'].map((line) => (
         <div className="keys" key={line}>
@@ -105,17 +106,19 @@ export function Keys({ s }: { s: State }) {
         </div>
       ))}
       <div className="keys">
-        <button onClick={() => s.write(s.notes + ' ')}>空格</button>
-        <button onClick={() => s.write(s.notes + '\n')}>換行</button>
-        <button onClick={() => s.write([...s.notes].slice(0, -1).join(''))}>刪除</button>
+        <button onClick={() => s.write(s.notes + ' ')}>{tr('空格', 'Space')}</button>
+        <button onClick={() => s.write(s.notes + '\n')}>{tr('換行', 'Enter')}</button>
+        <button onClick={() => s.write([...s.notes].slice(0, -1).join(''))}>
+          {tr('刪除', 'Delete')}
+        </button>
       </div>
     </>
   )
 }
 const songs = [
-  ['雲海漫步', [60, 67, 72, 76, 74, 67, 64, 62, 57, 64, 69, 72, 71, 67, 64, 67]],
-  ['晨光', [65, 69, 72, 79, 76, 72, 69, 64, 62, 65, 69, 76, 72, 69, 67, 64]],
-  ['微風', [62, 69, 76, 74, 69, 66, 64, 57, 59, 66, 73, 71, 69, 64, 62, 57]],
+  [tr('雲海漫步', 'Cloud Walk'), [60, 67, 72, 76, 74, 67, 64, 62, 57, 64, 69, 72, 71, 67, 64, 67]],
+  [tr('晨光', 'First Light'), [65, 69, 72, 79, 76, 72, 69, 64, 62, 65, 69, 76, 72, 69, 67, 64]],
+  [tr('微風', 'Breeze'), [62, 69, 76, 74, 69, 66, 64, 57, 59, 66, 73, 71, 69, 64, 62, 57]],
 ] as const
 export function Music() {
   const [index, next] = useState(0),
@@ -162,7 +165,7 @@ export function Music() {
       {url ? (
         <>
           <audio controls src={url} />
-          <button onClick={() => local('')}>返回內置曲目</button>
+          <button onClick={() => local('')}>{tr('返回內置曲目', 'Built-in tracks')}</button>
         </>
       ) : (
         <>
@@ -172,7 +175,7 @@ export function Music() {
           <div className="inline">
             <button className="accent" onClick={() => toggle(!play)}>
               {play ? <Pause /> : <Play />}
-              {play ? '暫停' : '播放'}
+              {play ? tr('暫停', 'Pause') : tr('播放', 'Play')}
             </button>
             <button
               onClick={() => {
@@ -181,12 +184,14 @@ export function Music() {
               }}
             >
               <SkipForward />
-              下一首
+              {tr('下一首', 'Next')}
             </button>
           </div>
         </>
       )}
-      <button onClick={() => file.current?.click()}>從裝置選取音樂</button>
+      <button onClick={() => file.current?.click()}>
+        {tr('從裝置選取音樂', 'Choose local audio')}
+      </button>
       <input
         type="file"
         hidden
@@ -251,9 +256,14 @@ export function Cube({ s }: { s: State }) {
           ))}
         </div>
       </div>
-      <p>拖動或轉動手掌來旋轉。張開兩隻手掌，拉開或靠近來縮放。</p>
+      <p>
+        {tr(
+          '拖動或轉動手掌來旋轉。張開兩隻手掌，拉開或靠近來縮放。',
+          'Drag or rotate your palm to turn. Spread or bring two open palms together to zoom.',
+        )}
+      </p>
       <div className="inline">
-        <button onClick={() => scale(Math.max(0.4, size - 0.15))}>縮小</button>
+        <button onClick={() => scale(Math.max(0.4, size - 0.15))}>{tr('縮小', 'Zoom out')}</button>
         <button
           onClick={() => {
             turn(-30)
@@ -261,9 +271,9 @@ export function Cube({ s }: { s: State }) {
           }}
         >
           <RotateCcw size={16} />
-          重設
+          {tr('重設', 'Reset')}
         </button>
-        <button onClick={() => scale(Math.min(1.6, size + 0.15))}>放大</button>
+        <button onClick={() => scale(Math.min(1.6, size + 0.15))}>{tr('放大', 'Zoom in')}</button>
       </div>
     </>
   )
@@ -286,14 +296,19 @@ export function Game() {
   }
   return (
     <>
-      <p>用滑鼠或捏合點擊光點，挑戰 20 秒最高分！</p>
+      <p>
+        {tr(
+          '用滑鼠或捏合點擊光點，挑戰 20 秒最高分！',
+          'Click or pinch the glowing target. Score as many as you can in 20 seconds!',
+        )}
+      </p>
       <h3>
-        得分 {score}　／　剩餘 {time} 秒
+        {tr('得分', 'Score')} {score}　／　{tr('剩餘', 'Time')} {time} {tr('秒', 'sec')}
       </h3>
       <div className="arena">
         {time ? (
           <button
-            aria-label="光點"
+            aria-label={tr('光點', 'Target')}
             style={{ left: p[0] + '%', top: p[1] + '%' }}
             onClick={() => {
               add(score + 1)
@@ -302,7 +317,7 @@ export function Game() {
           />
         ) : (
           <button className="accent" onClick={start}>
-            開始挑戰
+            {tr('開始挑戰', 'Start')}
           </button>
         )}
       </div>
@@ -314,29 +329,34 @@ function Counter() {
   return (
     <div className="center">
       <h1>{n}</h1>
-      <button onClick={() => number(n + 1)}>累加</button>
-      <button onClick={() => number(0)}>重設</button>
+      <button onClick={() => number(n + 1)}>{tr('累加', 'Increment')}</button>
+      <button onClick={() => number(0)}>{tr('重設', 'Reset')}</button>
     </div>
   )
 }
-registerApp('計數器', Counter)
+registerApp(tr('計數器', 'Counter'), Counter)
 export function Custom() {
   const [pick, set] = useState('')
   const Component = customApps.get(pick)
   return Component ? (
     <>
-      <button onClick={() => set('')}>返回清單</button>
+      <button onClick={() => set('')}>{tr('返回清單', 'Back to apps')}</button>
       <Component />
     </>
   ) : (
     <>
-      <p>已安裝嘅自訂程式</p>
+      <p>{tr('已安裝嘅自訂程式', 'Installed apps')}</p>
       {[...customApps.keys()].map((k) => (
         <button className="wide" key={k} onClick={() => set(k)}>
           {k}
         </button>
       ))}
-      <p>開發者可以透過 registerApp 加入自己嘅 React 元件。</p>
+      <p>
+        {tr(
+          '開發者可以透過 registerApp 加入自己嘅 React 元件。',
+          'Developers can add React components with registerApp.',
+        )}
+      </p>
     </>
   )
 }
