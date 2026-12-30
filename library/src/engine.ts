@@ -34,6 +34,7 @@ class Track {
   active = new Set<string>()
   pending = new Map<string, number>()
   history: Mark[] = []
+  swipePose = ''
   hold?: Mark
   origin?: Point
   angle: number
@@ -85,6 +86,8 @@ export class Engine {
         'dwell',
         'twoFingers',
         'swipeDown',
+        'menuOpen',
+        'menuClose',
         'swipeLeft',
         'swipeRight',
         'pointer',
@@ -298,6 +301,13 @@ export class Engine {
       angle,
     )
     // Use palm travel, so curling a finger cannot trigger a swipe.
+    // Keep the whole stroke in one pose. A pinch release or a two-hand zoom
+    // must not leave a starting point for a subsequent menu gesture.
+    const together =
+      two && !h.thumb.extended && dist(h.index.tip, h.middle.tip, f.aspect) <= h.span * 0.47
+    const pose = (palm ? 'palm' : together ? 'paired' : two ? 'spread' : '') + f.hands.length
+    if (pose !== tr.swipePose) tr.history = []
+    tr.swipePose = pose
     tr.history = tr.history.filter((mark) => t - mark.t <= 360)
     if (!(two || palm)) tr.history = []
     else {
@@ -316,9 +326,13 @@ export class Engine {
                 : 'swipeLeft'
               : ''
         if (swipe) {
-          this.fire(tr, f, swipe)
           tr.history = []
           tr.lastSwipe = t
+          if (f.hands.length === 1) {
+            if (swipe === 'swipeDown' && together) this.fire(tr, f, 'menuOpen')
+            if (swipe !== 'swipeDown' && palm) this.fire(tr, f, 'menuClose')
+          }
+          this.fire(tr, f, swipe)
         }
       }
     }

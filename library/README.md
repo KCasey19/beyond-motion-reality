@@ -7,7 +7,7 @@
 要有 Node.js 22.12+。此版只提供本地安裝，尚未發布上 npm。將壓縮套件放入你自己嘅專案根目錄。
 
 ```sh
-npm install ./beyond-reality-online-0.1.0.tgz
+npm install ./beyond-reality-online-0.2.0.tgz
 npx bro-assets public/bro
 ```
 
@@ -32,15 +32,67 @@ window.addEventListener('pagehide', () => input.destroy())
 
 enablePointer 適用於一般按鈕，連結及自訂拖曳區。傳入 root 限制範圍，cursor: false 隱藏指標，enabled: () => boolean 控制是否接收手勢。使用 [data-bro-hover] 設計指向效果，拖曳區加 data-bro 並處理 pointerdown / pointermove / pointerup / pointercancel。原生檔案選擇、全螢幕、部分音訊和權限對話框可能仍要手動確認。合成事件唔能夠當作系統滑鼠。卸載時呼叫 unbind() 或 destroy()。
 
-### 2. 設計自己嘅選單
+### 2. 使用 SpatialMenu
+
+以下例子需要三個 HTML 按鈕 #show、#start、#stop 同一個 #result 元素。手動開啟毋須鏡頭。
 
 ```ts
-const menu = document.querySelector<HTMLElement>('#quick-menu')!
-const open = () => { menu.hidden = false }
-const off = input.on('swipeDown', open)
-input.on('openPalm', ({primary}) => { if (primary) open() })
-input.on('fist', () => { menu.hidden = true })
-input.sequence(['twoFingers', 'swipeRight'], open, 1100)
+import { Motion, SpatialMenu, MenuSounds } from 'beyond-reality-online'
+
+const motion = new Motion()
+const sound = new MenuSounds()
+const menu = new SpatialMenu({
+  name: 'Traveler',
+  theme: 'bro',
+  sound,
+  animation: true,
+  hoverMs: 400,
+  items: [{
+    id: 'tools', label: 'Tools', icon: 'T',
+    children: [
+      { id: 'clock', label: 'Time', description: 'Show local time' },
+      { id: 'notes', label: 'Notes', children: [{ id: 'new', label: 'New note' }] }
+    ]
+  }],
+  onSelect(item) {
+    document.querySelector('#result')!.textContent =
+      item.id === 'clock' ? new Date().toLocaleTimeString() : 'New note'
+    menu.close()
+  }
+})
+menu.bind(motion)
+motion.enablePointer()
+document.querySelector('#show')!.addEventListener('click', () => {
+  sound.unlock()
+  menu.open()
+})
+document.querySelector('#start')!.addEventListener('click', async () => {
+  sound.unlock()
+  try { await motion.start() }
+  catch { menu.open() }
+})
+document.querySelector('#stop')!.addEventListener('click', () => motion.stop())
+window.addEventListener('pagehide', () => {
+  menu.destroy()
+  motion.destroy()
+  sound.destroy()
+})
+```
+
+- 選單最多三層。每個項目有 id、label，可選 children、description、disabled、icon。icon 接受文字或回傳新 DOM 元素嘅函式。preferred 指定預選子項，從 0 開始。省略 name 會隱藏角色卡。theme 可改用 `{accent:'#cd8700', ink:'#444'}`。
+- `open({x, y}, [0, 1])` 用視窗 CSS 像素定位第一個圓形圖示，並展開指定索引路徑。省略座標會用預設位置。用 `resize(0.85)`、`setName('Casey')`、`setLandscape(true)` 更新比例、名稱同深色背景對比。方向鍵選擇，Enter 執行，Escape 收起。
+- onChange(path) 通知預選路徑。onSelect(item, path) 只會喺使用者確認末端項目時觸發。onVisibility(open) 可用嚟暫停背後嘅操作。選單提供滑鼠同行動裝置點擊，網站自行決定開啟快捷鍵。
+- bind(motion, enabled) 訂閱 menuOpen、menuClose 同雙掌縮放，回傳解除訂閱函式。enabled 可省略，或者傳入回傳布林值嘅函式。捏合選取同拖動需另行啟用 enablePointer。destroy() 會移除選單、事件同計時器。
+- sound 可設為 false、true 或共用 MenuSounds。建議喺用戶按鈕事件呼叫 unlock()，瀏覽器先容許手勢觸發聲音。音效由 Web Audio 合成。animation 設為 false 或裝置開啟減少動態效果時，選單會即時顯示。
+
+### 自訂介面
+
+如只需要辨識手勢，可以直接訂閱事件。
+
+```ts
+const panel = document.querySelector<HTMLElement>('#quick-menu')!
+const off = input.on('menuOpen', () => { panel.hidden = false })
+input.on('menuClose', () => { panel.hidden = true })
 // 呼叫 off() 取消單一訂閱
 ```
 
@@ -49,13 +101,14 @@ input.sequence(['twoFingers', 'swipeRight'], open, 1100)
 | point / dwell | 僅伸直食指 / 指向同一位置約 950 ms |
 | openPalm / fist | 四指伸直 / 握拳 |
 | twoFingers / swipeDown | 食指和中指伸直 / 保持雙指向下掃 |
+| menuOpen / menuClose | 單手食指中指並攏向下掃 / 單掌左右橫掃 |
 | swipeLeft / swipeRight | 雙指或張開手掌水平移動 |
 | pinch / drag / click | 捏合 / 捏合後移動 / 未拖曳並正常放開 |
 | rotate | 張開手掌轉動，value 為相對起始角度嘅弧度 |
 | zoom | 兩隻手掌同時打開，value 為兩掌距離相對起始值嘅倍數 |
 | pointer / lost | 每隻手每幀更新 / 追蹤中斷或停止 |
 
-除 swipe、click、pointer、lost 及 frame 外，持續手勢會先觸發一次事件名，再依序發出 :start、:move、:end。每隻手可獨立觸發，第一隻持續追蹤嘅手 primary 為 true。事件帶有 name、hand、hands、primary、value、time、aspect、cancelled。追蹤中斷時 :end 的 cancelled 為 true，唔好當成完成操作。使用事件自行處理 click 時，避免同時開啟相同目標嘅自動點擊。
+除 menuOpen、menuClose、swipe、click、pointer、lost 及 frame 外，持續手勢會先觸發一次事件名，再依序發出 :start、:move、:end。每隻手可獨立觸發，第一隻持續追蹤嘅手 primary 為 true。事件帶有 name、hand、hands、primary、value、time、aspect、cancelled。追蹤中斷時 :end 的 cancelled 為 true，唔好當成完成操作。使用事件自行處理 click 時，避免同時開啟相同目標嘅自動點擊。
 
 ### 3. 直接讀取資料
 
@@ -194,4 +247,6 @@ document.querySelector('#start')!.addEventListener('click', async () => {
 document.querySelector('#skip')!.addEventListener('click', () => lesson.skip())
 ```
 
-createTutorial 唔會繪圖或自動啟用鏡頭。開發者負責提供練習目標、進度顯示、鏡頭錯誤處理同資源釋放。步驟為 camera → palm → point → pinch → drag → swipe → fist → finish。指向、捏合及拖曳均檢查目標位置。放手或追蹤丟失會重設抓取狀態。可自訂 feedbackMs 決定成功提示長度。此模式直接訂閱傳入嘅引擎，建議獨立使用一個實例。
+createTutorial 唔會繪圖或自動啟用鏡頭。開發者負責提供練習目標、進度顯示、鏡頭錯誤處理同資源釋放。步驟為 camera → palm → point → pinch → drag → swipe → dismiss → finish。指向、捏合及拖曳均檢查目標位置。放手或追蹤丟失會重設抓取狀態。可自訂 feedbackMs 決定成功提示長度。此模式直接訂閱傳入嘅引擎，建議獨立使用一個實例。
+
+0.2.0 教學第七步由 fist 改為 dismiss。原有 fist、swipeDown 等通用事件仍然可以單獨訂閱。

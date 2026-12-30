@@ -18,7 +18,7 @@ function sample(type = 'point', x = 0, y = 0, side = 'Right') {
   p[4] =
     type === 'pinch'
       ? { x: 0.43, y: 0.34 }
-      : type === 'fist'
+      : type === 'fist' || type === 'two'
         ? { x: 0.54, y: 0.6 }
         : { x: 0.26, y: 0.55 }
   return { landmarks: p.map((v) => ({ x: v.x + x, y: v.y + y, z: 0 })), score: 0.98, side }
@@ -276,6 +276,9 @@ test('headless tutorial checks aim, drag ownership and all eight steps', async (
   frame('two', 0, 0.2)
   await wait()
   hold('fist')
+  assert.equal(tutorial.step, 'dismiss')
+  hold('palm')
+  frame('palm', 0.23)
   await wait()
   assert.deepEqual(seen, steps)
   await new Promise((resolve) => setTimeout(resolve, 1350))
@@ -299,4 +302,37 @@ test('skip during feedback cancels pending transitions and detaches the lesson',
   sdk.feed([sample('palm')], 0)
   sdk.feed([sample('palm')], 170)
   assert.deepEqual(events, ['camera', 'skipped'])
+})
+
+test('menu gestures require a complete single-hand stroke in the right pose', () => {
+  const sdk = new Engine()
+  const log = watch(sdk, 'menuOpen menuClose')
+  let t = 0
+  function stroke(type, x, y, spread = false, pair = false) {
+    for (const dt of [0, 0.5, 1]) {
+      const hand = sample(type, x * dt, y * dt)
+      if (spread) hand.landmarks[12].x += 0.07
+      sdk.feed(pair ? [hand, sample('palm', -0.2, 0, 'Left')] : [hand], (t += 80))
+    }
+    t += 800
+  }
+  for (const dy of [0, 0.12, 0.24]) {
+    const openThumb = sample('two', 0, dy)
+    openThumb.landmarks[4].x = 0.26
+    sdk.feed([openThumb], (t += 80))
+  }
+  t += 800
+  stroke('two', 0, 0.22, true)
+  stroke('two', 0.23, 0)
+  stroke('palm', 0, 0.22)
+  stroke('palm', 0.24, 0, false, true)
+  stroke('fist', 0, 0.24)
+  assert.equal(log.length, 0)
+  stroke('two', 0, 0.22)
+  stroke('palm', 0.22, 0)
+  stroke('palm', -0.22, 0)
+  assert.deepEqual(
+    log.map((e) => e.name),
+    ['menuOpen', 'menuClose', 'menuClose'],
+  )
 })

@@ -1,3 +1,4 @@
+import { scenes } from './launcher'
 import { tr } from './locale'
 import { useEffect, useState, useRef } from 'react'
 import { Check, Video } from 'lucide-react'
@@ -303,16 +304,14 @@ motion.on('drag:move', move)
 motion.on('pinch:end', release)
 // Unsubscribe
 off()`,
-  examples: `motion.registerGesture('sign', hand =>
-  hand.index.extended &&
-  hand.pinky.extended &&
-  !hand.middle.extended &&
-  !hand.ring.extended
-)
-motion.on('sign', openMusic)
-motion.sequence(
-  ['openPalm', 'swipeDown'], openMenu
-)`,
+  examples: `import { SpatialMenu } from 'beyond-reality-online'
+
+const menu = new SpatialMenu({
+  items: [{ id: 'music', label: 'Music' }],
+  onSelect: item => console.log(item.id)
+})
+menu.bind(motion)
+menu.open()`,
 }
 export function Content({ id, s }: { id: Key; s: State }) {
   switch (id) {
@@ -352,7 +351,7 @@ export function Content({ id, s }: { id: Key; s: State }) {
       return (
         <div className="center">
           <div className="avatar">{[...s.name][0] || tr('旅', 'T')}</div>
-          <small>SKY GARDEN · LOCAL</small>
+          <small>BRO · LOCAL</small>
           <label>
             {tr('顯示名稱', 'Name')}
             <input maxLength={20} value={s.name} onChange={(e) => s.rename(e.target.value)} />
@@ -405,6 +404,26 @@ export function Content({ id, s }: { id: Key; s: State }) {
           <button className="wide" aria-pressed={s.dwell} onClick={() => s.setDwell(!s.dwell)}>
             {tr('停留點擊', 'Dwell click')} · {s.dwell ? tr('開', 'On') : tr('關', 'Off')}
           </button>
+          <button className="wide" aria-pressed={s.hud} onClick={() => s.pin(!s.hud)}>
+            {tr('固定顯示工具列', 'Pin toolbars')} · {s.hud ? tr('開', 'On') : tr('關', 'Off')}
+          </button>
+          <button className="wide" aria-pressed={s.audio} onClick={() => s.mute(!s.audio)}>
+            {tr('選單音效', 'Menu sounds')} · {s.audio ? tr('開', 'On') : tr('關', 'Off')}
+          </button>
+          <p>
+            {tr(
+              '游標移到畫面最頂或最底，或者輕按空白位置，就可以顯示工具列。',
+              'To show the toolbars, move to the top or bottom edge, or tap the empty desktop.',
+            )}
+          </p>
+          <h3>{tr('桌面背景', 'Background')}</h3>
+          <div className="grid">
+            {scenes().map((label, i) => (
+              <button key={i} aria-pressed={i === s.scene} onClick={() => s.backdrop(i)}>
+                {label}
+              </button>
+            ))}
+          </div>
           <button className="wide" onClick={() => s.open('view')}>
             {tr('鏡頭顯示設定', 'Camera display')}
           </button>
@@ -450,9 +469,14 @@ export function Content({ id, s }: { id: Key; s: State }) {
             [tr('食指指向', 'Point'), tr('移動游標', 'Move cursor')],
             [tr('拇指及食指捏合再放開', 'Pinch and release'), tr('點擊', 'Click')],
             [tr('保持捏合，移動標題列', 'Pinch a title bar'), tr('拖動視窗', 'Drag window')],
-            [tr('張開手掌或雙指向下掃', 'Palm or two fingers down'), tr('開啟選單', 'Open menu')],
-            [tr('握拳', 'Fist'), tr('收起選單', 'Hide menu')],
-            [tr('張開手掌左右掃', 'Swipe left or right'), tr('切換分類', 'Switch category')],
+            [
+              tr('食指中指並攏向下掃', 'Two fingers together, swipe down'),
+              tr('開啟選單', 'Open menu'),
+            ],
+            [tr('停留 0.4 秒', 'Hover 0.4 seconds'), tr('展開選項', 'Expand')],
+            [tr('張開單掌左右橫掃', 'Swipe one palm sideways'), tr('收起選單', 'Hide menu')],
+            [tr('捏住圓形圖示拖動', 'Drag a round icon'), tr('移動選單', 'Move menu')],
+            [tr('雙掌開合 ／ 滾輪', 'Two palms / wheel'), tr('縮放選單', 'Zoom menu')],
             ['Space / F2', tr('切換選單 ／ 關鏡頭', 'Menu / stop camera')],
           ].map(([n, v]) => (
             <div className="line" key={n}>
@@ -460,6 +484,9 @@ export function Content({ id, s }: { id: Key; s: State }) {
               <b>{v}</b>
             </div>
           ))}
+          <button className="wide" onClick={s.replay}>
+            {tr('重播教學', 'Replay tutorial')}
+          </button>
           <button className="wide" onClick={() => s.open('lab')}>
             {tr('試用追蹤測試', 'Open tracking lab')}
           </button>
@@ -469,11 +496,11 @@ export function Content({ id, s }: { id: Key; s: State }) {
       return (
         <div className="center">
           <h1>BRO</h1>
-          <small>BEYOND REALITY ONLINE　0.1.0</small>
+          <small>BEYOND REALITY ONLINE　0.2.0</small>
           <p>
             {tr(
-              '浮空庭園係一個使用 BRO 手勢函式庫嘅互動桌面。只需一個瀏覽器同攝影機，就可以喺空中操作。',
-              'Sky Garden is an interactive desktop built with BRO. Control it with hand gestures using a browser and webcam.',
+              '呢個互動桌面使用 BRO 手勢函式庫。只需一個瀏覽器同攝影機，就可以喺空中操作。',
+              'This interactive desktop is built with BRO. Control it with hand gestures using a browser and webcam.',
             )}
           </p>
           <button onClick={() => s.open('guide')}>{tr('操作教學', 'Gesture guide')}</button>

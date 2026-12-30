@@ -63,9 +63,9 @@ p{font-size:clamp(16px,1.37vw,23px);max-width:25em;line-height:1.8;margin:0 0 26
 .target i{width:42%;aspect-ratio:1;transform:rotate(45deg);background:#ffb033;box-shadow:0 0 0 4px #fff,0 0 24px #ffac38}
 .grabbed{z-index:1}.grabbed i{background:#77ffdf}
 .destination{left:79%;border:3px dashed white;box-shadow:none;font-weight:700}
-.menu{left:68%;min-width:210px;display:grid;padding:12px;gap:6px;border-radius:8px;background:#fffffff2;color:#254260;text-shadow:none}
-.menu b{padding:10px 14px;background:#e1e9f2}
-.menu b:first-child{background:#ffa726;color:#152e47}
+.menu{left:68%;min-width:170px;display:grid;gap:2px;color:#444;text-shadow:none}
+.menu b{padding:10px 14px;background:#ffffffed}
+.menu b:nth-child(2){background:#eda900;color:#fff;position:relative}.menu b:nth-child(2):before{content:'';position:absolute;left:-17px;top:0;height:100%;width:18px;background:#eda900;clip-path:polygon(0 50%,100% 23%,100% 77%)}
 .success{z-index:4;top:52%;left:66%;border-radius:40px;background:#133559e6;color:white;padding:13px 28px;font-size:21px;font-weight:700;border:2px solid #ffcf72}
 [hidden]{display:none!important}
 @media(max-width:900px){dialog{--side:4vw}.badge span{display:none}.group button,button{padding:8px 11px}.rail li{font-size:12px}.running .lesson{width:38%}}

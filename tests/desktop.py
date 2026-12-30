@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 url = os.getenv("BRO_URL", "http://127.0.0.1:4173/")
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which("chromium"),args=["--enable-unsafe-swiftshader"])
-    page = browser.new_page(viewport={"width": 1280,"height": 800})
+    page = browser.new_page(reduced_motion="reduce",viewport={"width": 1280,"height": 800})
     errors = []
     page.on("pageerror",lambda e: errors.append(str(e)))
     page.set_default_timeout(6500)
@@ -24,10 +24,15 @@ with sync_playwright() as p:
     def button(label):
         page.get_by_role("button",name=label,exact=True).last.click()
     def launch(group,name):
-        if not page.locator(".launcher").count():
-            button("開啟主選單")
-        page.locator(".orbit button").nth(group).click()
-        page.locator(".row").filter(has_text=name).click()
+        page.locator('.bro-menu').wait_for(state='attached')
+        if not page.locator('.bro-menu').is_visible():
+            page.mouse.move(5,250)
+            page.evaluate('document.activeElement.blur()')
+            page.keyboard.press('Space')
+        path=[['space'],['player','items'],['space','play'],['learn','gestures'],['learn','developer'],['system']][group]
+        for part in path:
+            page.locator('.bro-menu [data-id="'+part+'"]').click()
+        page.locator(".bro-list button").filter(has_text=name).first.click()
         page.locator(".pane").last.wait_for()
     def close():
         page.locator(".pane").last.locator("header button").click()
@@ -67,6 +72,7 @@ with sync_playwright() as p:
             button("清除綁定")
         close()
     page.evaluate("""()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('denied','NotAllowedError')}}""")
+    page.mouse.move(610,1)
     button("手勢")
     assert "未獲" in page.locator(".notice").inner_text()
     button("手動")
@@ -85,6 +91,7 @@ with sync_playwright() as p:
         button("啟用鏡頭並保留滑鼠")
         page.wait_for_function("document.querySelector('pre')?.innerText.includes('dwell')",timeout=25000)
         print("Offline model result",page.locator("pre").inner_text())
+        page.mouse.move(610,1)
         button("手動")
         assert page.evaluate("!testStream.active")
         print("Passed camera shutdown")

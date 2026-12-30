@@ -7,7 +7,6 @@ import {
   Globe,
   ShieldCheck,
   Camera,
-  ChevronRight,
   CircleHelp,
   Compass,
   Expand,
@@ -26,9 +25,7 @@ import {
   refreshLabels,
   setInputGate,
   controls,
-  groups,
   motion,
-  sound,
   useLocal,
   usePreference,
   useNow,
@@ -41,107 +38,10 @@ import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-700-italic.css'
 import './style.css'
 
-const mod = (i: number) => (i + groups.length) % groups.length
+import { SpatialMenu, MenuSounds } from 'beyond-reality-online'
+import { scenes, menuItems, groupPaths } from './launcher'
+const chimes = new MenuSounds(read('audio', 'true') !== 'false')
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-function Menu({
-  group,
-  select,
-  open,
-  hide,
-}: {
-  group: number
-  select: (i: number) => void
-  open: (id: Key) => void
-  hide: () => void
-}) {
-  const [name, sub, , list] = groups[group]
-  const [active, set] = useState(0)
-  useEffect(() => set(0), [group])
-  useEffect(() => {
-    function keys(e: KeyboardEvent) {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'ArrowRight') select(mod(group + 1))
-      if (e.key === 'ArrowLeft') select(mod(group - 1))
-      if (e.key === 'ArrowDown') set((active + 1) % list.length)
-      if (e.key === 'ArrowUp') set((active - 1 + list.length) % list.length)
-      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement))
-        open(list[active] ?? list[0])
-    }
-    addEventListener('keydown', keys)
-    return () => removeEventListener('keydown', keys)
-  })
-  return (
-    <section className="launcher" aria-label={tr('主選單', 'Menu')}>
-      <nav className="orbit">
-        <svg viewBox="0 0 120 490" aria-hidden="true">
-          <path
-            d="M104 6 Q-14 245 104 484"
-            fill="none"
-            stroke="white"
-            strokeOpacity=".86"
-            strokeWidth="1.6"
-          />
-          <path d="M104 0l5 6-5 6-5-6zM104 478l5 6-5 6-5-6z" fill="white" />
-        </svg>
-        {groups.map(([title, , Icon], i) => (
-          <button
-            title={title}
-            aria-label={title}
-            aria-pressed={i === group}
-            key={title}
-            onClick={() => select(i)}
-            style={{ left: [83, 58, 46, 46, 58, 83][i], top: 55 + i * 76 }}
-          >
-            <Icon size={26} strokeWidth={2} />
-            <span>{title}</span>
-          </button>
-        ))}
-      </nav>
-      <div className="panel-wrap">
-        <div className="sheet" key={name}>
-          <header>
-            <div className="diamonds">
-              <b />
-              {name}
-              <b />
-            </div>
-            <small>{english ? (beta ? 'BRO · BETA' : 'BRO · STABLE') : sub}</small>
-          </header>
-          <div className="rows">
-            {list.map((key, i) => {
-              const [label, en, Icon] = apps[key]
-              return (
-                <button
-                  key={key}
-                  className={'row ' + (active === i ? 'current' : '')}
-                  onPointerMove={() => set(i)}
-                  onFocus={() => set(i)}
-                  onClick={() => open(key)}
-                >
-                  <Icon size={23} />
-                  <strong>{label}</strong>
-                  {!english && <span>{en}</span>}
-                  <ChevronRight size={18} />
-                </button>
-              )
-            })}
-          </div>
-          <div className="trim">
-            <i />
-          </div>
-        </div>
-        <button
-          className="round dismiss"
-          title={tr('收起選單', 'Hide menu')}
-          aria-label={tr('收起選單', 'Hide menu')}
-          onClick={hide}
-        >
-          <X size={19} />
-        </button>
-      </div>
-    </section>
-  )
-}
 function WindowPane({
   id,
   focus,
@@ -240,18 +140,27 @@ function WindowPane({
 
 async function runTutorial() {
   if (motion.tutorialActive) return
-  const result = await motion.startTutorial({
-    gardenUrl: new URL('garden.png', site).href,
-    language: english ? 'en' : 'zh',
-    sound: read('lessonAudio', 'true') !== 'false',
-    background: read('lessonBackground', 'garden') === 'camera' ? 'camera' : 'garden',
-    onPreferences(prefs) {
-      save('lessonBackground', prefs.background)
-      save('lessonAudio', String(prefs.sound))
-      setLanguage(prefs.language)
-      refreshLabels()
-    },
-  })
+  // The tutorial may be the first user interaction in the tab.
+  const unlock = () => chimes.unlock()
+  window.addEventListener('pointerdown', unlock, { once: true, capture: true })
+  window.addEventListener('keydown', unlock, { once: true, capture: true })
+  const result = await motion
+    .startTutorial({
+      gardenUrl: new URL('garden.png', site).href,
+      language: english ? 'en' : 'zh',
+      sound: read('lessonAudio', 'true') !== 'false',
+      background: read('lessonBackground', 'garden') === 'camera' ? 'camera' : 'garden',
+      onPreferences(prefs) {
+        save('lessonBackground', prefs.background)
+        save('lessonAudio', String(prefs.sound))
+        setLanguage(prefs.language)
+        refreshLabels()
+      },
+    })
+    .finally(() => {
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
+    })
   save('lessonSeen', 'yes')
   return result
 }
@@ -260,14 +169,17 @@ function Desktop({ initial }: { initial: number }) {
   useEffect(() => {
     if (initial) void change(initial)
   }, [])
-  const [menu, show] = useState(true),
-    [group, select] = useState(1),
+  const [menu, show] = useState(false),
+    [edge, reveal] = useState(false),
+    [hint, prompt] = useState(true),
+    [hud, pin] = usePreference('hud', false),
+    [scene, setScene] = usePreference('scene', 0),
     [wins, setWins] = useState<Key[]>([])
   const [mode, setMode] = useState(0),
     [live, setLive] = useState(false),
     [busy, setBusy] = useState(false),
     [error, report] = useState('')
-  const [view, setView] = usePreference('view', 2),
+  const [view, setView] = usePreference('view', 1),
     [dwell, setDwell] = usePreference('dwell', false),
     [smooth, setSmooth] = usePreference('smooth', 0.55)
   const [audio, mute] = usePreference('audio', true),
@@ -275,19 +187,94 @@ function Desktop({ initial }: { initial: number }) {
   const [name, rename] = useLocal('name', tr('旅人', 'Traveler')),
     [notes, write] = useLocal('notes', '')
   const date = useNow()
+  const launcher = useRef<SpatialMenu | null>(null)
+  const landscape = (view === 0 && live) || scene !== 0
+  const selectedScene = view === 0 && live ? 4 : scene
+  const down = useRef<{ x: number; y: number } | null>(null)
+  function backdrop(i: number) {
+    if (i === 4) {
+      setView(0)
+      if (!live) open('view')
+    } else {
+      setScene(i)
+      if (view === 0) setView(1)
+    }
+  }
+  function home() {
+    reset()
+    location.hash = 'home'
+    location.reload()
+  }
+  function toggle() {
+    const m = launcher.current
+    if (m?.visible) m.close()
+    else m?.open()
+  }
+  function chooseItem(id: string) {
+    launcher.current?.close()
+    if (id.startsWith('scene')) backdrop(+id.slice(-1))
+    else if (id === 'replay') void replay()
+    else if (id === 'home') home()
+    else if (id in apps) open(id as Key)
+  }
+  const latest = useRef(chooseItem)
+  latest.current = chooseItem
+  useEffect(() => {
+    const m = new SpatialMenu({
+      name: name || tr('旅人', 'Traveler'),
+      items: menuItems(),
+      sound: chimes,
+      landscape,
+      onSelect: (item) => latest.current(item.id),
+      onVisibility: (visible) => {
+        show(visible)
+        prompt(false)
+      },
+    })
+    launcher.current = m
+    const timer = setTimeout(() => prompt(false), 5000)
+    function nearEdge(e: PointerEvent) {
+      if (motion.tutorialActive) return
+      if (e.clientY < 16 || e.clientY > innerHeight - 16) reveal(true)
+      else if (e.clientY > 106 && e.clientY < innerHeight - 106) reveal(false)
+    }
+    function unlock() {
+      chimes.unlock()
+    }
+    addEventListener('pointermove', nearEdge)
+    addEventListener('pointerdown', unlock, true)
+    addEventListener('keydown', unlock, true)
+    return () => {
+      clearTimeout(timer)
+      removeEventListener('pointermove', nearEdge)
+      removeEventListener('pointerdown', unlock, true)
+      removeEventListener('keydown', unlock, true)
+      m.destroy()
+    }
+  }, [english])
+  useEffect(() => {
+    launcher.current?.setName(name || tr('旅人', 'Traveler'))
+  }, [name])
+  useEffect(() => {
+    launcher.current?.setLandscape(landscape)
+  }, [landscape])
+  useEffect(() => {
+    chimes.enabled = audio
+    if (audio && navigator.userActivation?.hasBeenActive) chimes.unlock()
+  }, [audio])
   const video = useRef<HTMLVideoElement>(null)
   const lastMouse = useRef(-Infinity),
     requestId = useRef(0)
   const enabled = () => live && (mode !== 2 || performance.now() - lastMouse.current > 1350)
   useEffect(() => {
-    setInputGate(enabled)
+    setInputGate(() => !launcher.current?.visible && enabled())
   }, [mode, live])
   function front(id: Key) {
     setWins((prev) => (prev.at(-1) === id ? prev : [...prev.filter((w) => w !== id), id]))
   }
   function open(id: Key) {
     front(id)
-    show(false)
+    launcher.current?.close()
   }
   function close(id: Key) {
     setWins((prev) => prev.filter((w) => w !== id))
@@ -295,10 +282,12 @@ function Desktop({ initial }: { initial: number }) {
   async function replay() {
     if (busy || motion.tutorialActive) return
     try {
+      launcher.current?.close()
       const result = await runTutorial()
       if (result === 'completed') {
         if (mode !== 3) await change(3)
-        show(true)
+        prompt(true)
+        setTimeout(() => prompt(false), 5000)
       } else if (!motion.running) reset()
     } catch {
       report(tr('教學未能載入，請再試。', 'Could not load the tutorial. Please retry.'))
@@ -315,6 +304,7 @@ function Desktop({ initial }: { initial: number }) {
   }
   function failure(err: unknown) {
     reset()
+    chimes.play('invalid')
     report(
       err instanceof DOMException && err.name === 'NotAllowedError'
         ? tr(
@@ -382,12 +372,15 @@ function Desktop({ initial }: { initial: number }) {
   useEffect(() => {
     if (live) return motion.enablePointer({ dwell, enabled })
   }, [mode, live, dwell])
+  useEffect(() => launcher.current?.bind(motion, enabled), [mode, live, english])
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.repeat || motion.tutorialActive) return
+      if (e.key === 'Tab') reveal(true)
       if (e.key === 'Escape') {
-        if (menu) show(false)
+        if (menu) launcher.current?.close()
         else if (wins.length) close(wins[wins.length - 1])
-        else show(true)
+        else launcher.current?.open()
       }
       if (e.key === 'F2') reset()
       if (
@@ -397,7 +390,7 @@ function Desktop({ initial }: { initial: number }) {
         )
       ) {
         e.preventDefault()
-        show((b) => !b)
+        toggle()
       }
     }
     function block(e: Event) {
@@ -418,40 +411,16 @@ function Desktop({ initial }: { initial: number }) {
         !motion.tutorialActive &&
         audio &&
         e.target instanceof Element &&
-        e.target.closest('button')
+        e.target.closest('button') &&
+        !e.target.closest('.bro-menu')
       )
-        sound()
+        chimes.play(e.target.closest('.pane header') ? 'back' : 'select')
     }
     addEventListener('keydown', key)
     document.addEventListener('click', chime, true)
     const events = ['pointerdown', 'click', 'mousedown']
     events.forEach((n) => document.addEventListener(n, block, true))
-    const off = [
-      motion.on('openPalm', (e) => {
-        if (
-          e.primary &&
-          enabled() &&
-          e.hands.length === 1 &&
-          !wins.includes('cube') &&
-          !wins.includes('studio') &&
-          !wins.includes('lab')
-        )
-          show(true)
-      }),
-      motion.on('swipeDown', (e) => {
-        if (e.primary && enabled()) show(true)
-      }),
-      motion.on('fist', (e) => {
-        if (enabled() && e.primary) show(false)
-      }),
-      ...['swipeLeft', 'swipeRight'].map((n, i) =>
-        motion.on(n, (e) => {
-          if (e.primary && enabled() && menu) select((g) => mod(g + (i ? 1 : -1)))
-        }),
-      ),
-    ]
     return () => {
-      off.forEach((fn) => fn())
       removeEventListener('keydown', key)
       document.removeEventListener('click', chime, true)
       events.forEach((n) => document.removeEventListener(n, block, true))
@@ -459,8 +428,7 @@ function Desktop({ initial }: { initial: number }) {
   }, [mode, live, menu, wins, audio])
   const state: State = {
     category: (index) => {
-      select(index)
-      show(true)
+      launcher.current?.open(undefined, groupPaths[index])
     },
     open,
     close,
@@ -477,25 +445,63 @@ function Desktop({ initial }: { initial: number }) {
     rename,
     notes,
     write,
-    enabled,
+    enabled: () => !menu && enabled(),
+    hud,
+    pin,
+    scene: selectedScene,
+    backdrop,
+    audio,
+    mute,
+    replay,
   }
   return (
-    <main>
+    <main
+      className={'desktop ' + (landscape ? 'scenic' : 'paper') + (hud || edge ? ' hud' : '')}
+      style={{
+        backgroundImage: scene
+          ? 'url("' +
+            new URL(['', 'garden.png', 'castle.png', 'night.png'][scene], site).href +
+            '")'
+          : 'none',
+      }}
+      onPointerDown={(e) => {
+        if (e.target !== e.currentTarget || e.button !== 0 || !e.isTrusted) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        down.current = { x: e.clientX, y: e.clientY }
+      }}
+      onPointerCancel={() => (down.current = null)}
+      onPointerUp={(e) => {
+        const start = down.current
+        if (!start || !e.isTrusted) return
+        down.current = null
+        const dy = e.clientY - start.y,
+          dx = Math.abs(e.clientX - start.x)
+        if (dy > 54 && dy > dx * 1.2) launcher.current?.open({ x: e.clientX, y: e.clientY })
+        else if (Math.abs(dy) < 8 && dx < 8) reveal((v) => !v)
+      }}
+    >
       <video
         ref={video}
         className={!live || view === 1 ? 'hidden' : view === 0 ? 'backdrop' : 'preview'}
         muted
         playsInline
       />
-      <div className="sky" />
+      {landscape && <div className="sky" />}
+      {hint && !edge && !hud && !menu && !wins.length && (
+        <div className="summon-hint">
+          {mode
+            ? tr(
+                '食指同中指並攏，向下掃開啟選單',
+                'Swipe down with two fingers together to open the menu',
+              )
+            : tr('向下拖曳，或按空白鍵開啟選單', 'Drag down or press Space to open the menu')}
+        </div>
+      )}
       <div className="topbar">
         <button
           className="brand"
           aria-label={tr('返回主選單', 'Open main menu')}
-          onClick={() => {
-            select(1)
-            show(true)
-          }}
+          onClick={() => launcher.current?.open()}
         >
           <svg viewBox="0 0 56 56" width="48" height="48" fill="currentColor">
             <path d="m28 1 25 25-6 6L28 13 9 32l-6-6zM12 35l6-6 10 10 10-10 6 6-16 16z" />
@@ -513,11 +519,7 @@ function Desktop({ initial }: { initial: number }) {
             className="round"
             aria-label={tr('首頁', 'Home')}
             title={tr('首頁', 'Home')}
-            onClick={() => {
-              reset()
-              location.hash = 'home'
-              location.reload()
-            }}
+            onClick={home}
           >
             <Home size={19} />
           </button>
@@ -581,22 +583,22 @@ function Desktop({ initial }: { initial: number }) {
         <WindowPane key={id} id={id} focus={() => front(id)} order={i} state={state} layer={i} />
       ))}
       {menu && (
-        <>
-          <div className={'veil ' + (wins.length ? 'dim' : '')} onClick={() => show(false)} />
-          <Menu group={group} select={select} open={open} hide={() => show(false)} />
-        </>
+        <div
+          className={'veil ' + (wins.length ? 'dim' : '')}
+          onClick={() => launcher.current?.close()}
+        />
       )}
       <footer>
         <button className="place" title={tr('關於 BRO', 'About BRO')} onClick={() => open('about')}>
           <Compass size={36} strokeWidth={1.4} />
           <span>
-            {tr('浮空庭園', 'Sky Garden')}
-            <small>{english ? version : 'SKY GARDEN'}</small>
+            {scenes()[selectedScene]}
+            <small>{version}</small>
           </span>
         </button>
         <div className="dock">
           <button
-            onClick={() => show(!menu)}
+            onClick={toggle}
             aria-label={menu ? tr('隱藏主選單', 'Hide menu') : tr('開啟主選單', 'Open menu')}
           >
             <LayoutGrid size={17} />
@@ -666,6 +668,8 @@ function Portal() {
     if (first) void tutorial()
   }, [])
   function launch() {
+    chimes.unlock()
+    chimes.play('boot')
     history.replaceState(null, '', site.href)
     setInitial(input)
     save('mode', String(input))
@@ -710,8 +714,8 @@ function Portal() {
         </h1>
         <p>
           {tr(
-            '用雙手探索浮空庭園，亦可以用滑鼠操作。',
-            'Explore Sky Garden with hand gestures or a mouse.',
+            '雙指並攏向下掃，或用滑鼠向下拖曳，叫出選單。',
+            'Swipe down with two fingers together or drag down with your mouse to open the menu.',
           )}
         </p>
         {error && (

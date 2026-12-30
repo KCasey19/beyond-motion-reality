@@ -17,7 +17,7 @@ export const HandLandmarker={createFromOptions:()=>({
   p[5+i*4+j]=point(.5+dx,i<straight?.55-.075*j:[.55,.48,.55,.61][j])
  }
  p[3]=point(.37,.64)
- p[4]=type==='pinch'?point(.43,.34):type==='fist'?point(.54,.6):point(.26,.55)
+ p[4]=type==='pinch'?point(.43,.34):['fist','two'].includes(type)?point(.54,.6):point(.26,.55)
  return {landmarks:[p],handedness:[[{categoryName:'Left',score:.99}]]}
  }
 })}
@@ -84,9 +84,41 @@ with sync_playwright() as playwright:
         if page.locator('dialog .menu').is_visible():break
     step(7)
     pose('fist')
+    page.wait_for_timeout(400)
+    step(7)
+    for _ in range(6):
+        pose('palm',-.25)
+        page.wait_for_timeout(160)
+        pose('palm')
+        page.wait_for_timeout(250)
+        if page.locator('dialog .menu').is_hidden():break
     step(8)
     pose(None)
-    page.locator('.launcher').wait_for()
+    menu=page.locator('.bro-menu')
+    menu.wait_for(state='attached')
+    assert not menu.is_visible()
+    pose('palm')
+    page.wait_for_timeout(450)
+    assert not menu.is_visible()
+    for _ in range(4):
+        pose('two',0,-.23)
+        page.wait_for_timeout(160)
+        pose('two')
+        page.wait_for_timeout(200)
+        if menu.is_visible():break
+    menu.wait_for()
+    pose('fist')
+    page.wait_for_timeout(750)
+    assert menu.is_visible()
+    for _ in range(4):
+        pose('palm')
+        page.wait_for_timeout(160)
+        pose('palm',-.22)
+        page.wait_for_timeout(200)
+        if not menu.is_visible():break
+    menu.wait_for(state='hidden')
+    pose(None)
+    page.mouse.move(600,799)
     assert page.evaluate('calls===2&&stream.active')
     page.get_by_role('button',name='重播教學').click()
     step(2)

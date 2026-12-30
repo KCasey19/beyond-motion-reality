@@ -1,3 +1,4 @@
+import { MenuSounds } from './chimes.js'
 import type { Motion } from './index.js'
 import type { Engine } from './engine.js'
 import type { Point, Frame } from './hand.js'
@@ -56,24 +57,24 @@ const copy = [
     'Open menu',
     '雙指向下掃',
     'Swipe down',
-    '伸出食指同中指做 V 字。由畫面上半部開始，成隻手快速向下移。',
-    'Make a V with your index and middle fingers. From the top half of the screen, sweep your whole hand down quickly.',
+    '食指同中指伸直並攏，收起其餘手指。由畫面上半部開始，成隻手快速向下掃。',
+    'Hold your index and middle fingers straight together. Curl the others. From the top half of the screen, sweep your whole hand down quickly.',
   ],
   [
     '關選單',
     'Close menu',
-    '握拳收起選單',
-    'Make a fist',
-    '將手指收埋，拇指輕輕包住其他手指，保持握拳一瞬間。',
-    'Curl your fingers in and wrap your thumb around them. Hold briefly to close the menu.',
+    '張掌橫掃收起選單',
+    'Swipe to close',
+    '放低另一隻手，張開手掌，向左或者向右快速掃過畫面。',
+    'Show one open palm. Sweep it quickly to the left or right to close the menu.',
   ],
   [
     '進入',
     'Link start',
     '連接成功',
     'Link start',
-    '完成教學！即將進入桌面，手勢同滑鼠可以一齊用。',
-    'All done! Entering your desktop with both gestures and mouse enabled.',
+    '進入桌面後，雙指並攏向下掃，或者按空白鍵叫出選單。',
+    'On the desktop, swipe down with two fingers together or press Space to summon the menu.',
   ],
 ]
 const icons = {
@@ -130,9 +131,9 @@ function draw(canvas: HTMLCanvasElement, f: Frame, grabbing: boolean) {
   const p = f.hands[0].cursor
   c.beginPath()
   c.arc(p.x * w, p.y * h, grabbing ? 11 : 16, 0, Math.PI * 2)
-  c.fillStyle = grabbing ? '#ffab29' : '#173350af'
+  c.fillStyle = grabbing ? '#eda900' : '#eda90022'
   c.fill()
-  c.strokeStyle = '#fff'
+  c.strokeStyle = '#eda900'
   c.stroke()
   c.fillStyle = '#fff'
   c.beginPath()
@@ -181,7 +182,7 @@ export function showTutorial(motion: Motion, practice: Engine, options: Tutorial
       closed = false,
       tracked = false
     let raf = 0,
-      ctx: AudioContext | undefined,
+      sounds = new MenuSounds(audio),
       hand: ReturnType<typeof makeHand> | undefined
     const tr = (zh: string, en: string) => (language === 'zh' ? zh : en)
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -236,10 +237,7 @@ export function showTutorial(motion: Motion, practice: Engine, options: Tutorial
       drop.hidden = index !== 4
       drop.textContent = tr('放開', 'Drop')
       get('.menu').hidden = index !== 6
-      get('.menu').innerHTML = tr(
-        '<b>♫　音樂播放器</b><b>◷　時鐘</b><b>✎　記事簿</b>',
-        '<b>♫　Music</b><b>◷　Clock</b><b>✎　Notes</b>',
-      )
+      get('.menu').innerHTML = '<b>●　Items</b><b>⚔　Skills</b><b>●　Equipment</b>'
       get('.rail').innerHTML = copy
         .map(
           (r, i) =>
@@ -262,25 +260,14 @@ export function showTutorial(motion: Motion, practice: Engine, options: Tutorial
           )
     }
     function unlock() {
-      if (!audio || !window.AudioContext) return
-      ctx ??= new AudioContext()
-      void ctx.resume().catch(() => {})
+      sounds.enabled = audio
+      sounds.unlock()
     }
     function celebrate() {
-      if (audio && ctx) {
-        const c = ctx
-        for (const [i, hz] of (index === 7 ? [523, 659, 784, 1047] : [659, 988]).entries()) {
-          const osc = c.createOscillator(),
-            gain = c.createGain(),
-            t = c.currentTime + 0.09 * i
-          osc.frequency.value = hz
-          gain.gain.setValueAtTime(0.066, t)
-          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35)
-          osc.connect(gain).connect(c.destination)
-          osc.start(t)
-          osc.stop(t + 0.38)
-        }
-      }
+      if (audio)
+        sounds.play(
+          index === 7 ? 'complete' : index === 5 ? 'open' : index === 6 ? 'close' : 'select',
+        )
       message.hidden = index === 7
       message.textContent = '✓  ' + tr('成功', 'Nice work')
       if (reduced) return
@@ -361,7 +348,7 @@ export function showTutorial(motion: Motion, practice: Engine, options: Tutorial
       if (result === 'skipped' && !wasRunning) motion.stop()
       video.srcObject = null
       hand?.dispose()
-      void ctx?.close()
+      sounds.destroy()
       dialog.close()
       host.remove()
       resolve(result)

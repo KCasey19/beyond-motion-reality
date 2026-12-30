@@ -182,3 +182,6 @@ export class Motion extends Engine {
     this.unbind = undefined
   }
 }
+
+export * from './spatial-menu.js'
+export * from './chimes.js'

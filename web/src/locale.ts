@@ -27,4 +27,4 @@ export function language() {
   save('lang', english ? 'zh' : 'en')
   location.reload()
 }
-export const version = import.meta.env.VITE_REVISION || '0.1.0'
+export const version = import.meta.env.VITE_REVISION || '0.2.0'

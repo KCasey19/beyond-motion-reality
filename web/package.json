@@ -1,6 +1,6 @@
 {
   "name": "bro-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "tsc && vite build && node offline.mjs"
   },
   "dependencies": {
-    "beyond-reality-online": "0.1.0",
+    "beyond-reality-online": "0.2.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "lucide-react": "^0.544.0",

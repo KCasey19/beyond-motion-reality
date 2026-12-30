@@ -141,14 +141,20 @@ export function makeHand(canvas: HTMLCanvasElement) {
     const s = (a: number, b: number) => T.MathUtils.smootherstep(u, a, b)
     const grip = s(0.07, 0.36) - s(0.68, 0.9)
     const pinch = step === 'pinch' || step === 'drag'
-    const fist = step === 'fist' ? grip : 0
+    const dismiss = step === 'dismiss'
     const swipe = step === 'swipe',
       point = step === 'point'
     const curl = pinch ? grip : 0
     const swing = Math.sin(2 * Math.PI * u)
     root.position.set(
-      step === 'drag' ? 1.08 * (s(0.36, 0.66) - s(0.85, 1)) - 0.54 : point ? 0.48 * swing : 0.23,
-      -0.3 + (swipe ? 0.75 - 1.45 * (s(0.31, 0.51) - s(0.7, 1)) : fist * 0.52),
+      dismiss
+        ? -0.8 + 1.9 * (s(0.24, 0.49) - s(0.73, 1))
+        : step === 'drag'
+          ? 1.08 * (s(0.36, 0.66) - s(0.85, 1)) - 0.54
+          : point
+            ? 0.48 * swing
+            : 0.23,
+      -0.3 + (swipe ? 0.75 - 1.45 * (s(0.31, 0.51) - s(0.7, 1)) : 0),
       0,
     )
     root.rotation.set(
@@ -158,15 +164,19 @@ export function makeHand(canvas: HTMLCanvasElement) {
     )
     fingers.forEach(({ a, b, c }, i) => {
       const folded = (point && i > 0) || (swipe && i > 1) || (pinch && i > 0)
-      const bend = folded ? 0.95 : fist
-      a.rotation.z = [0.155, 0.04, -0.086, -0.23][i] * (1 - bend) * (1 - curl)
+      const bend = folded ? 0.95 : 0
+      a.rotation.z =
+        swipe && i < 2
+          ? i === 0
+            ? -0.018
+            : 0.018
+          : [0.155, 0.04, -0.086, -0.23][i] * (1 - bend) * (1 - curl)
       a.rotation.x = 1.37 * bend + (i === 0 ? 0.78 * curl : 0)
       b.rotation.x = 1.62 * bend + 0.06 + (i === 0 ? 1.19 * curl : 0)
       c.rotation.x = 1.17 * bend + 0.07 + (i === 0 ? 0.98 * curl : 0)
     })
     const target = new T.Vector3(-2.19, 0.29, 0.77)
     if (point || swipe) target.set(-0.12, 0.11, 1.52)
-    if (fist) target.lerp(new T.Vector3(0.24, -0.26, 1.6), fist)
     if (curl)
       target.lerp(
         root

@@ -8,7 +8,7 @@ export const steps = [
   'pinch',
   'drag',
   'swipe',
-  'fist',
+  'dismiss',
   'finish',
 ] as const
 export type TutorialStep = (typeof steps)[number]
@@ -111,13 +111,12 @@ export function createTutorial(engine: Engine, options: LessonOptions) {
     if (valid) pass()
   })
   event('lost', release)
-  event('swipeDown', () => {
+  event('menuOpen', () => {
     if (steps[index] === 'swipe') pass()
   })
-  for (const key of ['fist', 'fist:move'])
-    event(key, () => {
-      if (steps[index] === 'fist') pass()
-    })
+  event('menuClose', () => {
+    if (steps[index] === 'dismiss') pass()
+  })
   options.onStep(steps[index], index)
   return {
     get step() {

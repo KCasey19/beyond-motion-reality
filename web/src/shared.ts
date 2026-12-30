@@ -132,6 +132,13 @@ export type State = {
   notes: string
   write: (s: string) => void
   enabled: () => boolean
+  scene: number
+  backdrop: (scene: number) => void
+  hud: boolean
+  pin: (pinned: boolean) => void
+  audio: boolean
+  mute: (enabled: boolean) => void
+  replay: () => void
 }
 export const customApps = new Map<string, ComponentType>()
 export function registerApp(name: string, component: ComponentType) {
@@ -171,20 +178,4 @@ export function usePreference<T>(key: string, fallback: T): [T, (value: T) => vo
       save(key, JSON.stringify(v))
     },
   ]
-}
-let ctx: AudioContext | undefined
-export function sound(high = false) {
-  if (!ctx && navigator.userActivation.isActive) ctx = new AudioContext()
-  if (!ctx) return
-  if (ctx.state === 'suspended') void ctx.resume()
-  const c = ctx
-  const osc = c.createOscillator(),
-    gain = c.createGain(),
-    t = c.currentTime
-  osc.frequency.value = high ? 880 : 660
-  gain.gain.setValueAtTime(0.042, t)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22)
-  osc.connect(gain).connect(c.destination)
-  osc.start()
-  osc.stop(t + 0.24)
 }

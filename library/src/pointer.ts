@@ -10,7 +10,7 @@ export function bindPointer(engine: Engine, options: PointerOptions = {}) {
   const root = options.root ?? document.body
   const cursor = document.createElement('div')
   cursor.style.cssText =
-    'pointer-events:none;position:fixed;display:none;z-index:2147483647;width:22px;height:22px;margin:-13px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 2px #ff9500,0 2px 10px #0007;background:#ffab3288;'
+    'pointer-events:none;position:fixed;display:none;z-index:2147483647;box-sizing:border-box;width:18px;height:18px;margin:-9px;border:2px solid #eda900;border-radius:50%;box-shadow:0 0 0 1px white,0 1px 5px #0003;'
   if (options.cursor !== false) root.append(cursor)
   let down: Element | null = null,
     hover: Element | null = null,
@@ -66,7 +66,7 @@ export function bindPointer(engine: Engine, options: PointerOptions = {}) {
       cursor.style.display = 'block'
       cursor.style.left = x + 'px'
       cursor.style.top = y + 'px'
-      cursor.style.background = down ? '#ff9312' : '#ffaa4577'
+      cursor.style.background = down ? '#eda900' : 'transparent'
       const el = hit()
       if (hover !== el) {
         hover?.removeAttribute('data-bro-hover')
